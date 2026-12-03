@@ -34,11 +34,12 @@ class SseParser {
                     index++
                 }
                 '\r' -> {
+                    flushLine(out)
                     if (index == chunk.length - 1) {
+                        // 行已结束，但 \n 可能落在下一个数据块里
                         pendingCr = true
                         index++
                     } else {
-                        flushLine(out)
                         index += if (chunk[index + 1] == '\n') 2 else 1
                     }
                 }

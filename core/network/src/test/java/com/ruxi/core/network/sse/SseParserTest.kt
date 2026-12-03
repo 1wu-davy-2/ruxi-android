@@ -25,14 +25,20 @@ class SseParserTest {
     }
 
     @Test
-    fun `handles crlf and split crlf`() {
+    fun `handles crlf split across chunks`() {
         val parser = SseParser()
-        val first = parser.feed("data: a\r")
-        assertTrue(first.isEmpty())
-        val second = parser.feed("\ndata: b\r\n\r\n")
-        assertEquals(2, second.size)
-        assertEquals("a", second[0].data)
-        assertEquals("b", second[1].data)
+        assertTrue(parser.feed("data: a\r").isEmpty())
+        val events = parser.feed("\n\r\n")
+        assertEquals(1, events.size)
+        assertEquals("a", events[0].data)
+    }
+
+    @Test
+    fun `crlf line endings keep multiple data lines in one event`() {
+        val parser = SseParser()
+        val events = parser.feed("data: a\r\ndata: b\r\n\r\n")
+        assertEquals(1, events.size)
+        assertEquals("a\nb", events[0].data)
     }
 
     @Test
