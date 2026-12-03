@@ -1,12 +1,10 @@
-package com.ruxi.app.ui
+package com.ruxi.app.ui.settings
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
-import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
-import com.ruxi.app.RuxiApp
 import com.ruxi.core.network.ChatStreamEvent
 import com.ruxi.core.network.LlmGateway
 import com.ruxi.core.network.endpoint.EndpointRepository
@@ -22,7 +20,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
-class NetworkCheckViewModel(
+class SettingsViewModel(
     private val repository: EndpointRepository,
     private val secretStore: SecretStore,
     private val gateway: LlmGateway
@@ -34,6 +32,7 @@ class NetworkCheckViewModel(
     var output by mutableStateOf("")
     var status by mutableStateOf("尚未配置")
     var isBusy by mutableStateOf(false)
+        private set
     var hasStoredKey by mutableStateOf(false)
         private set
 
@@ -50,44 +49,32 @@ class NetworkCheckViewModel(
         }
     }
 
+    fun save() {
+        if (isBusy) return
+        viewModelScope.launch {
+            isBusy = true
+            try {
+                val profile = persist()
+                if (profile != null) status = "已保存 · ${profile.baseUrl}"
+            } finally {
+                isBusy = false
+            }
+        }
+    }
+
     fun saveAndTest() {
         if (isBusy) return
-
-        val rawBase = baseUrl.trim()
-        if (!EndpointUrl.isValid(rawBase)) {
-            status = "Base URL 无效，需要以 http:// 或 https:// 开头"
-            return
-        }
-        if (model.isBlank()) {
-            status = "请填写模型名"
-            return
-        }
-
-        val profile = EndpointProfile(
-            id = PROFILE_ID,
-            baseUrl = rawBase.trimEnd('/'),
-            model = model.trim(),
-            temperature = 1.0,
-            maxOutputTokens = 512
-        )
-
         job = viewModelScope.launch {
             isBusy = true
             output = ""
             status = "正在连接…"
             try {
-                if (apiKey.isNotBlank()) {
-                    secretStore.put(profile.id, apiKey.trim())
-                    apiKey = ""
-                    hasStoredKey = true
-                }
+                val profile = persist() ?: return@launch
                 val key = secretStore.get(profile.id)
                 if (key.isNullOrBlank()) {
                     status = "请先填写 API Key"
                     return@launch
                 }
-
-                repository.save(profile)
 
                 val probe = gateway.probe(profile, key)
                 if (!probe.ok) {
@@ -113,15 +100,13 @@ class NetworkCheckViewModel(
                 ).collect { event ->
                     when (event) {
                         is ChatStreamEvent.Delta -> output += event.text
-                        is ChatStreamEvent.Reasoning -> Unit
                         is ChatStreamEvent.Usage ->
                             status = "已连接 · 输入 ${event.promptTokens} / 输出 ${event.completionTokens} tokens"
-                        ChatStreamEvent.Done -> Unit
+                        else -> Unit
                     }
                 }
-
                 status = if (output.isBlank()) {
-                    "连接成功，但没有收到文本内容（可能是模型名不匹配）"
+                    "连接成功，但没有收到文本（检查模型名）"
                 } else {
                     "完成 · ${probe.endpoint.orEmpty()}"
                 }
@@ -152,18 +137,33 @@ class NetworkCheckViewModel(
         }
     }
 
+    private suspend fun persist(): EndpointProfile? {
+        val rawBase = baseUrl.trim()
+        if (!EndpointUrl.isValid(rawBase)) {
+            status = "Base URL 无效，需要以 http:// 或 https:// 开头"
+            return null
+        }
+        if (model.isBlank()) {
+            status = "请填写模型名"
+            return null
+        }
+        val profile = EndpointProfile(
+            id = PROFILE_ID,
+            baseUrl = rawBase.trimEnd('/'),
+            model = model.trim(),
+            temperature = 1.0,
+            maxOutputTokens = 400
+        )
+        if (apiKey.isNotBlank()) {
+            secretStore.put(profile.id, apiKey.trim())
+            apiKey = ""
+            hasStoredKey = true
+        }
+        repository.save(profile)
+        return profile
+    }
+
     companion object {
         const val PROFILE_ID = "default"
-
-        fun factory(app: RuxiApp): ViewModelProvider.Factory = object : ViewModelProvider.Factory {
-            @Suppress("UNCHECKED_CAST")
-            override fun <T : ViewModel> create(modelClass: Class<T>): T {
-                return NetworkCheckViewModel(
-                    repository = app.container.endpointRepository,
-                    secretStore = app.container.secretStore,
-                    gateway = app.container.gateway
-                ) as T
-            }
-        }
     }
 }

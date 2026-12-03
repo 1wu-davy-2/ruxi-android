@@ -18,3 +18,4 @@ rootProject.name = "ruxi-android"
 
 include(":app")
 include(":core:network")
+include(":core:database")

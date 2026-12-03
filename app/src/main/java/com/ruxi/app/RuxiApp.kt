@@ -2,6 +2,10 @@ package com.ruxi.app
 
 import android.app.Application
 import android.content.Context
+import com.ruxi.app.data.ChatRepository
+import com.ruxi.app.data.ProfileStore
+import com.ruxi.app.data.RoleRepository
+import com.ruxi.core.database.RuxiDatabase
 import com.ruxi.core.network.LlmGateway
 import com.ruxi.core.network.NetworkModule
 import com.ruxi.core.network.endpoint.EndpointRepository
@@ -34,4 +38,12 @@ class AppContainer(context: Context) {
         json = json,
         secretStore = secretStore
     )
+
+    val database: RuxiDatabase = RuxiDatabase.build(appContext)
+
+    val roleRepository = RoleRepository(database.roleCardDao())
+
+    val chatRepository = ChatRepository(database)
+
+    val profileStore = ProfileStore(appContext)
 }
