@@ -15,7 +15,7 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE
         )
     ],
-    indices = [Index(value = ["conversationId", "createdAt"])]
+    indices = [Index(value = ["conversationId", "createdAt"]), Index(value = ["dirty"])]
 )
 data class MessageEntity(
     @PrimaryKey val id: String,
@@ -23,5 +23,8 @@ data class MessageEntity(
     val role: String,
     val content: String,
     val tokenCount: Int = 0,
-    val createdAt: Long
+    val createdAt: Long,
+    val updatedAt: Long = createdAt,
+    val deletedAt: Long? = null,
+    val dirty: Boolean = true
 )

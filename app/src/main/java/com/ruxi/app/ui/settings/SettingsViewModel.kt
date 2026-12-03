@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.ruxi.core.network.ChatStreamEvent
 import com.ruxi.core.network.LlmGateway
+import com.ruxi.app.data.cloud.CloudAuthRepository
 import com.ruxi.core.network.endpoint.EndpointRepository
 import com.ruxi.core.network.endpoint.EndpointUrl
 import com.ruxi.core.network.error.LlmException
@@ -23,7 +24,8 @@ import kotlinx.coroutines.launch
 class SettingsViewModel(
     private val repository: EndpointRepository,
     private val secretStore: SecretStore,
-    private val gateway: LlmGateway
+    private val gateway: LlmGateway,
+    private val cloud: CloudAuthRepository
 ) : ViewModel() {
 
     var baseUrl by mutableStateOf("")
@@ -34,6 +36,8 @@ class SettingsViewModel(
     var isBusy by mutableStateOf(false)
         private set
     var hasStoredKey by mutableStateOf(false)
+        private set
+    var cloudUploadStatus by mutableStateOf("")
         private set
 
     private var job: Job? = null
@@ -127,6 +131,24 @@ class SettingsViewModel(
         job?.cancel()
         job = null
         isBusy = false
+    }
+
+    fun uploadKey() {
+        if (isBusy) return
+        viewModelScope.launch {
+            isBusy = true
+            cloudUploadStatus = "上传中…"
+            val profile = repository.activeProfile().first()
+            val key = profile?.let { secretStore.get(it.id) }
+            if (profile == null || key.isNullOrBlank()) {
+                cloudUploadStatus = "请先保存中转站地址与 API Key"
+            } else {
+                cloud.uploadKey(profile.baseUrl, profile.model, key)
+                    .onSuccess { cloudUploadStatus = "已加密上传到云端" }
+                    .onFailure { cloudUploadStatus = it.message ?: "上传失败" }
+            }
+            isBusy = false
+        }
     }
 
     fun forgetKey() {

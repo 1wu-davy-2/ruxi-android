@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Face
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Settings
@@ -38,7 +39,7 @@ import com.ruxi.app.data.LocalProfile
 import com.ruxi.app.data.ProfileState
 import com.ruxi.app.ui.account.AccountScreen
 import com.ruxi.app.ui.age.AgeGateScreen
-import com.ruxi.app.ui.chat.ChatScreen
+import com.ruxi.app.ui.inbox.InboxScreen
 import com.ruxi.app.ui.roles.RoleEditScreen
 import com.ruxi.app.ui.roles.RoleListScreen
 import com.ruxi.app.ui.settings.SettingsScreen
@@ -107,6 +108,12 @@ private fun MainShell(profile: LocalProfile) {
     var chatRoleId by remember { mutableStateOf<String?>(null) }
     var editorVisible by remember { mutableStateOf(false) }
     var editingId by remember { mutableStateOf<String?>(null) }
+    var settingsVisible by remember { mutableStateOf(false) }
+
+    if (settingsVisible) {
+        SettingsScreen(profile = profile, onBack = { settingsVisible = false })
+        return
+    }
 
     val openChat = chatRoleId
     if (openChat != null) {
@@ -129,33 +136,39 @@ private fun MainShell(profile: LocalProfile) {
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    icon = { Icon(Icons.Default.Face, contentDescription = null) },
-                    label = { Text("角色") }
+                    icon = { Icon(Icons.Default.Email, contentDescription = null) },
+                    label = { Text("会话") }
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
-                    label = { Text("账号") }
+                    icon = { Icon(Icons.Default.Face, contentDescription = null) },
+                    label = { Text("角色") }
                 )
                 NavigationBarItem(
                     selected = tab == 2,
                     onClick = { tab = 2 },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("设置") }
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    label = { Text("我的") }
                 )
             }
         }
     ) { padding ->
         Box(Modifier.padding(padding)) {
             when (tab) {
-                0 -> RoleListScreen(
+                0 -> InboxScreen(
+                    onOpen = { chatRoleId = it },
+                    onGoRoles = { tab = 1 }
+                )
+                1 -> RoleListScreen(
                     onOpen = { chatRoleId = it },
                     onEdit = { editingId = it; editorVisible = true },
                     onCreate = { editingId = null; editorVisible = true }
                 )
-                1 -> AccountScreen(profile = profile)
-                else -> SettingsScreen(profile = profile)
+                else -> AccountScreen(
+                    profile = profile,
+                    onOpenSettings = { settingsVisible = true }
+                )
             }
         }
     }

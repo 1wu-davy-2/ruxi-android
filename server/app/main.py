@@ -16,7 +16,7 @@ from .db import get_db
 from .deps import get_current_user
 from .errors import api_error
 from .models import User
-from .routers import admin, auth
+from .routers import admin, auth, keys, sync
 from .routers.auth import public_user
 
 logging.basicConfig(
@@ -71,6 +71,8 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
 
 
 app.include_router(auth.router, prefix="/api")
+app.include_router(keys.router, prefix="/api")
+app.include_router(sync.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 
 

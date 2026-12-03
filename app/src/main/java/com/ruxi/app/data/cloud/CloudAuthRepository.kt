@@ -54,6 +54,25 @@ class CloudAuthRepository(
         }
     }
 
+    suspend fun authorizedPost(
+        path: String,
+        payload: String,
+        method: String = "POST"
+    ): String = post(path, payload, withAuth = true, method = method).body
+
+    suspend fun uploadKey(baseUrl: String, model: String, apiKey: String): Result<Unit> =
+        runCatching {
+            val payload = json.encodeToString(
+                com.ruxi.app.data.cloud.ApiKeyUpload(
+                    baseUrl = baseUrl,
+                    model = model,
+                    apiKey = apiKey
+                )
+            )
+            authorizedPost("/api/keys", payload, method = "PUT")
+            Unit
+        }
+
     suspend fun sendCode(email: String, birthDate: String?, purpose: String): Result<CodeResponse> =
         runCatching {
             val result = post(
@@ -145,7 +164,8 @@ class CloudAuthRepository(
         path: String,
         payload: String?,
         withAuth: Boolean,
-        cookie: String? = null
+        cookie: String? = null,
+        method: String = "POST"
     ): HttpResult = withContext(Dispatchers.IO) {
         val base = configStore.baseUrl.first()
         val url = (base + path).toHttpUrlOrNull() ?: throw CloudException("云端地址无效：$base")
@@ -153,7 +173,7 @@ class CloudAuthRepository(
         val builder = Request.Builder()
             .url(url)
             .header("Accept", "application/json")
-            .post(payload?.toRequestBody(JSON) ?: "".toRequestBody(JSON))
+            .method(method, payload?.toRequestBody(JSON) ?: "".toRequestBody(JSON))
 
         if (withAuth) {
             accessToken?.let { builder.header("Authorization", "Bearer $it") }

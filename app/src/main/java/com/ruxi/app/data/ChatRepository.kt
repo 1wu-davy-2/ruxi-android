@@ -33,25 +33,44 @@ class ChatRepository(private val database: RuxiDatabase) {
         dao.recentMessages(conversationId, limit).reversed()
 
     suspend fun append(conversationId: String, role: String, content: String): MessageEntity {
+        val now = System.currentTimeMillis()
         val message = MessageEntity(
             id = UUID.randomUUID().toString(),
             conversationId = conversationId,
             role = role,
             content = content,
             tokenCount = 0,
-            createdAt = System.currentTimeMillis()
+            createdAt = now,
+            updatedAt = now,
+            dirty = true
         )
         database.withTransaction {
             dao.insertMessage(message)
-            dao.touchConversation(conversationId, message.createdAt)
+            dao.touchConversation(conversationId, now)
         }
         return message
     }
 
+    fun conversations() = dao.observeConversations()
+
+    suspend fun pendingConversations(limit: Int = 100) = dao.pendingConversations(limit)
+
+    suspend fun pendingMessages(limit: Int = 300) = dao.pendingMessages(limit)
+
+    suspend fun roleName(roleCardId: String) = dao.roleName(roleCardId)
+
+    suspend fun markSynced(conversationIds: List<String>, messageIds: List<String>) {
+        database.withTransaction {
+            if (conversationIds.isNotEmpty()) dao.markConversationsSynced(conversationIds)
+            if (messageIds.isNotEmpty()) dao.markMessagesSynced(messageIds)
+        }
+    }
+
     suspend fun clear(conversationId: String) {
+        val now = System.currentTimeMillis()
         database.withTransaction {
             dao.clearMessages(conversationId)
-            dao.touchConversation(conversationId, System.currentTimeMillis())
+            dao.touchConversation(conversationId, now)
         }
     }
 }

@@ -32,7 +32,7 @@ class AccountViewModel(
     var phone by mutableStateOf("")
     var email by mutableStateOf("")
     var gender by mutableStateOf(profile.gender)
-    var birthDate by mutableStateOf(profile.birthDate)
+    var adultConfirmed by mutableStateOf(false)
     var code by mutableStateOf("")
 
     var seconds by mutableIntStateOf(0)
@@ -67,8 +67,12 @@ class AccountViewModel(
             error = "请先填写邮箱"
             return
         }
-        if (mode == "REGISTER" && !ProfileStore.isAdult(birthDate)) {
-            error = "生日不合法，无法注册"
+        if (mode == "REGISTER" && !adultConfirmed) {
+            error = "请先确认你已经成年"
+            return
+        }
+        if (!ProfileStore.isAdult(profile.birthDate)) {
+            error = "年龄校验未通过，无法注册"
             return
         }
         if (seconds > 0 || sending) return
@@ -79,7 +83,7 @@ class AccountViewModel(
             notice = null
             repository.sendCode(
                 email = mail,
-                birthDate = if (mode == "REGISTER") birthDate else null,
+                birthDate = if (mode == "REGISTER") profile.birthDate else null,
                 purpose = if (mode == "REGISTER") "REGISTER" else "LOGIN"
             ).onSuccess { result ->
                 notice = result.devCode
@@ -112,7 +116,11 @@ class AccountViewModel(
                     error = "请填写邮箱"
                     return
                 }
-                if (!ProfileStore.isAdult(birthDate)) {
+                if (!adultConfirmed) {
+                    error = "请先确认你已经成年"
+                    return
+                }
+                if (!ProfileStore.isAdult(profile.birthDate)) {
                     error = "未满 18 周岁，无法注册"
                     return
                 }
@@ -127,7 +135,7 @@ class AccountViewModel(
                         phone = phone.trim(),
                         email = email.trim(),
                         gender = gender,
-                        birthDate = birthDate,
+                        birthDate = profile.birthDate,
                         code = code.trim()
                     ).onFailure { error = it.message ?: "注册失败" }
                     submitting = false

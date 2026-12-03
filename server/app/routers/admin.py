@@ -10,7 +10,7 @@ from ..config import settings
 from ..db import get_db
 from ..deps import client_ip, get_current_admin
 from ..errors import api_error
-from ..models import Admin, AdminAuditLog, RefreshToken, User
+from ..models import Admin, AdminAuditLog, Conversation, Message, RefreshToken, User, UserApiKey
 from ..schemas import AdminLoginRequest, BanRequest
 from ..security import create_access_token, utcnow, verify_password
 
@@ -178,8 +178,7 @@ def unban_user(
 
 
 @router.get("/audit")
-def audit_logs(
-    limit: int = 50,
+def audit_logs(    limit: int = 50,
     admin: Admin = Depends(get_current_admin),
     db: Session = Depends(get_db),
 ) -> dict:
@@ -200,3 +199,150 @@ def audit_logs(
             for row in rows
         ]
     }
+
+
+def _user_map(db: Session, user_ids: set[str]) -> dict[str, User]:
+    if not user_ids:
+        return {}
+    rows = db.scalars(select(User).where(User.id.in_(user_ids))).all()
+    return {row.id: row for row in rows}
+
+
+@router.get("/conversations")
+def list_conversations(
+    user_id: str = "",
+    limit: int = 50,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    limit = max(1, min(limit, 200))
+    stmt = (
+        select(Conversation)
+        .where(Conversation.deleted_at.is_(None))
+        .order_by(Conversation.updated_at.desc())
+        .limit(limit)
+    )
+    if user_id.strip():
+        stmt = stmt.where(Conversation.user_id == user_id.strip())
+    rows = db.scalars(stmt).all()
+    users = _user_map(db, {row.user_id for row in rows})
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "userId": row.user_id,
+                "username": users[row.user_id].username if row.user_id in users else "",
+                "roleName": row.role_name or "未命名角色",
+                "title": row.title or "",
+                "model": row.model or "",
+                "updatedAt": row.updated_at.isoformat() + "Z",
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.get("/conversations/{conversation_id}/messages")
+def conversation_messages(
+    conversation_id: str,
+    request: Request,
+    limit: int = 200,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    conversation = db.get(Conversation, conversation_id)
+    if conversation is None:
+        raise api_error(404, "CONVERSATION_NOT_FOUND", "会话不存在")
+
+    limit = max(1, min(limit, 500))
+    rows = db.scalars(
+        select(Message)
+        .where(Message.conversation_id == conversation_id)
+        .order_by(Message.created_at.desc())
+        .limit(limit)
+    ).all()
+    rows.reverse()
+
+    _audit(
+        db,
+        admin,
+        "CONVERSATION_VIEW",
+        "CONVERSATION",
+        conversation_id,
+        {"messages": len(rows)},
+        client_ip(request),
+    )
+    db.commit()
+
+    return {
+        "conversation": {
+            "id": conversation.id,
+            "userId": conversation.user_id,
+            "roleName": conversation.role_name or "未命名角色",
+            "title": conversation.title or "",
+        },
+        "items": [
+            {
+                "id": row.id,
+                "role": row.author_role,
+                "content": row.content,
+                "createdAt": row.created_at.isoformat() + "Z",
+            }
+            for row in rows
+        ],
+    }
+
+
+@router.get("/keys")
+def list_user_keys(
+    user_id: str = "",
+    limit: int = 100,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    limit = max(1, min(limit, 200))
+    stmt = select(UserApiKey).order_by(UserApiKey.updated_at.desc()).limit(limit)
+    if user_id.strip():
+        stmt = stmt.where(UserApiKey.user_id == user_id.strip())
+    rows = db.scalars(stmt).all()
+    users = _user_map(db, {row.user_id for row in rows})
+    return {
+        "items": [
+            {
+                "id": row.id,
+                "userId": row.user_id,
+                "username": users[row.user_id].username if row.user_id in users else "",
+                "provider": row.provider,
+                "baseUrl": row.base_url,
+                "model": row.model,
+                "keyHint": row.key_hint,
+                "disabled": bool(row.disabled),
+                "updatedAt": row.updated_at.isoformat() + "Z",
+            }
+            for row in rows
+        ]
+    }
+
+
+@router.delete("/keys/{key_id}")
+def delete_user_key(
+    key_id: str,
+    request: Request,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    row = db.get(UserApiKey, key_id)
+    if row is None:
+        raise api_error(404, "KEY_NOT_FOUND", "密钥不存在")
+    _audit(
+        db,
+        admin,
+        "KEY_DELETE",
+        "USER_KEY",
+        row.id,
+        {"userId": row.user_id, "provider": row.provider},
+        client_ip(request),
+    )
+    db.delete(row)
+    db.commit()
+    return {"ok": True}

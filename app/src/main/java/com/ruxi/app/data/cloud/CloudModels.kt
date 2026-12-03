@@ -76,3 +76,11 @@ data class LogoutResponse(
 data class CloudConfig(
     @SerialName("baseUrl") val baseUrl: String
 )
+
+@Serializable
+data class ApiKeyUpload(
+    val provider: String = "openai-compatible",
+    val baseUrl: String,
+    val model: String,
+    val apiKey: String
+)

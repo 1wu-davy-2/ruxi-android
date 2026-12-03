@@ -54,12 +54,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
-fun SettingsScreen(profile: LocalProfile) {
+fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
     val app = LocalContext.current.applicationContext as RuxiApp
     val container = app.container
     val vm: SettingsViewModel = viewModel(
         factory = viewModelFactory {
-            SettingsViewModel(container.endpointRepository, container.secretStore, container.gateway)
+            SettingsViewModel(container.endpointRepository, container.secretStore, container.gateway, container.cloudAuthRepository)
         }
     )
     val scope = rememberCoroutineScope()
@@ -86,13 +86,19 @@ fun SettingsScreen(profile: LocalProfile) {
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 24.dp)
         ) {
-            Text(
-                text = "设置",
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Light,
-                letterSpacing = 4.sp,
-                color = MaterialTheme.colorScheme.onBackground
-            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (onBack != null) {
+                    TextButton(onClick = onBack) { Text("返回") }
+                }
+                Text(
+                    text = "设置",
+                    style = MaterialTheme.typography.headlineMedium,
+                    fontWeight = FontWeight.Light,
+                    letterSpacing = 4.sp,
+                    color = MaterialTheme.colorScheme.onBackground,
+                    modifier = Modifier.weight(1f)
+                )
+            }
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "换地址、换模型都不用重新打包。",
@@ -183,7 +189,17 @@ fun SettingsScreen(profile: LocalProfile) {
                         )
                     }
                     if (vm.hasStoredKey) {
-                        TextButton(onClick = vm::forgetKey) { Text("清除本机密钥") }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            TextButton(onClick = vm::uploadKey) { Text("上传密钥到云端") }
+                            TextButton(onClick = vm::forgetKey) { Text("清除本机密钥") }
+                        }
+                        if (vm.cloudUploadStatus.isNotBlank()) {
+                            Text(
+                                text = vm.cloudUploadStatus,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                 }
             }

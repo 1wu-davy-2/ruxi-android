@@ -21,6 +21,7 @@ class Settings:
     db_password: str
     db_name: str
     jwt_secret: str
+    secrets_key: str
     access_ttl_minutes: int
     refresh_ttl_days: int
     email_mode: str
@@ -59,6 +60,7 @@ def get_settings() -> Settings:
         db_password=_env("RUXI_DB_PASS", required=True),
         db_name=_env("RUXI_DB_NAME", "ruxi"),
         jwt_secret=secret,
+        secrets_key=_env("SECRETS_KEY", secret),
         access_ttl_minutes=int(_env("ACCESS_TTL_MINUTES", "15")),
         refresh_ttl_days=int(_env("REFRESH_TTL_DAYS", "30")),
         email_mode=_env("EMAIL_MODE", "log").lower(),

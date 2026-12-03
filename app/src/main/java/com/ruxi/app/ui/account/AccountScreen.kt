@@ -19,11 +19,13 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -51,7 +53,7 @@ import com.ruxi.app.data.cloud.CloudUser
 import com.ruxi.app.ui.viewModelFactory
 
 @Composable
-fun AccountScreen(profile: LocalProfile) {
+fun AccountScreen(profile: LocalProfile, onOpenSettings: () -> Unit = {}) {
     val app = LocalContext.current.applicationContext as RuxiApp
     val vm: AccountViewModel = viewModel(
         key = "account-${profile.nickname}",
@@ -129,6 +131,12 @@ fun AccountScreen(profile: LocalProfile) {
                 lineHeight = 17.sp,
                 color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.6f)
             )
+            Spacer(Modifier.height(12.dp))
+            OutlinedButton(
+                onClick = onOpenSettings,
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            ) { Text("中转站与云端设置") }
             Spacer(Modifier.height(24.dp))
         }
     }
@@ -219,12 +227,17 @@ private fun AuthCard(vm: AccountViewModel) {
                     }
                 }
                 Spacer(Modifier.height(12.dp))
-                AccountField(
-                    value = vm.birthDate,
-                    onChange = { vm.birthDate = it },
-                    label = "出生日期",
-                    placeholder = "1998-06-01"
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Checkbox(
+                        checked = vm.adultConfirmed,
+                        onCheckedChange = { vm.adultConfirmed = it }
+                    )
+                    Text(
+                        text = "我已确认自己年满 18 周岁",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                }
             }
 
             Spacer(Modifier.height(12.dp))
@@ -244,7 +257,7 @@ private fun AuthCard(vm: AccountViewModel) {
                 Spacer(Modifier.width(8.dp))
                 TextButton(
                     onClick = vm::sendCode,
-                    enabled = vm.seconds == 0 && !vm.sending
+                    enabled = vm.seconds == 0 && !vm.sending && (!isRegister || vm.adultConfirmed)
                 ) {
                     Text(
                         when {
@@ -286,7 +299,7 @@ private fun AuthCard(vm: AccountViewModel) {
                     contentColor = MaterialTheme.colorScheme.onPrimary
                 )
             ) {
-                Text(if (vm.submitting) "请稍候…" else if (isRegister) "创建账号" else "登录")
+                Text(if (vm.submitting) "请稍候…" else if (isRegister) "注册并登录" else "登录")
             }
         }
     }

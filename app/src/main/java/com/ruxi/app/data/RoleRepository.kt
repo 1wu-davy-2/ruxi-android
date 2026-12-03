@@ -2,8 +2,7 @@ package com.ruxi.app.data
 
 import com.ruxi.core.database.dao.RoleCardDao
 import com.ruxi.core.database.entity.RoleCardEntity
-import kotlinx.coroutines.flow.Flow
-import java.util.UUID
+import kotlinx.coroutines.flow.Flowimport java.util.UUID
 
 class RoleRepository(private val dao: RoleCardDao) {
 
@@ -44,6 +43,10 @@ class RoleRepository(private val dao: RoleCardDao) {
         )
         return cardId
     }
+
+    suspend fun seed(card: RoleCardEntity) = dao.upsert(card)
+
+    suspend fun count(): Int = dao.countRoles()
 
     suspend fun delete(id: String) = dao.delete(id)
 }

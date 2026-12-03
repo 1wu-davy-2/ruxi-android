@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.ruxi.app.data.ChatRepository
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
+import com.ruxi.app.data.cloud.SyncRepository
 import com.ruxi.app.domain.PromptAssembler
 import com.ruxi.app.domain.SafetyGuard
 import com.ruxi.core.database.entity.MessageEntity
@@ -31,7 +32,8 @@ class ChatViewModel(
     private val endpointRepository: EndpointRepository,
     private val secretStore: SecretStore,
     private val gateway: LlmGateway,
-    private val profileStore: ProfileStore
+    private val profileStore: ProfileStore,
+    private val syncRepository: SyncRepository
 ) : ViewModel() {
 
     var role by mutableStateOf<RoleCardEntity?>(null)
@@ -125,6 +127,7 @@ class ChatViewModel(
                     chatRepository.append(convId, "assistant", buffer.toString())
                 }
                 streamText = ""
+                syncRepository.syncNow()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LlmException) {

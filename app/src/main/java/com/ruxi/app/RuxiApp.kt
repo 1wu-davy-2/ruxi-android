@@ -3,10 +3,13 @@ package com.ruxi.app
 import android.app.Application
 import android.content.Context
 import com.ruxi.app.data.ChatRepository
+import com.ruxi.app.data.PresetRoles
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
 import com.ruxi.app.data.cloud.CloudAuthRepository
 import com.ruxi.app.data.cloud.CloudConfigStore
+import com.ruxi.app.data.cloud.SyncRepository
+import com.ruxi.app.sync.SyncWorker
 import com.ruxi.core.database.RuxiDatabase
 import com.ruxi.core.network.LlmGateway
 import com.ruxi.core.network.NetworkModule
@@ -14,6 +17,10 @@ import com.ruxi.core.network.endpoint.EndpointRepository
 import com.ruxi.core.network.openai.OpenAiCompatibleClient
 import com.ruxi.core.network.security.SecretStore
 import okhttp3.OkHttpClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.launch
 import java.util.concurrent.TimeUnit
 
 class RuxiApp : Application() {
@@ -24,6 +31,7 @@ class RuxiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
+        SyncWorker.schedule(this)
     }
 }
 
@@ -62,4 +70,14 @@ class AppContainer(context: Context) {
         secretStore = secretStore,
         configStore = cloudConfigStore
     )
+
+    val syncRepository = SyncRepository(chatRepository, cloudAuthRepository, json)
+
+    init {
+        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
+            if (roleRepository.count() == 0) {
+                PresetRoles.all.forEach { roleRepository.seed(it) }
+            }
+        }
+    }
 }

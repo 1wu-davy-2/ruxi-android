@@ -59,7 +59,8 @@ fun ChatScreen(roleId: String, onBack: () -> Unit) {
                 endpointRepository = container.endpointRepository,
                 secretStore = container.secretStore,
                 gateway = container.gateway,
-                profileStore = container.profileStore
+                profileStore = container.profileStore,
+                syncRepository = container.syncRepository
             )
         }
     )

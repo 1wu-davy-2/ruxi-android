@@ -33,3 +33,36 @@ class AdminLoginRequest(BaseModel):
 
 class BanRequest(BaseModel):
     reason: str = Field(min_length=1, max_length=200)
+
+
+class ApiKeyUpsert(BaseModel):
+    provider: str = Field(default="openai-compatible", max_length=32)
+    baseUrl: str = Field(min_length=8, max_length=255)
+    model: str = Field(min_length=1, max_length=64)
+    apiKey: str = Field(min_length=8, max_length=512)
+
+
+class SyncConversation(BaseModel):
+    id: str
+    roleCardId: str = ""
+    roleName: str = ""
+    title: str = ""
+    model: str = ""
+    createdAt: int
+    updatedAt: int
+    deletedAt: int | None = None
+
+
+class SyncMessage(BaseModel):
+    id: str
+    conversationId: str
+    role: str
+    content: str
+    createdAt: int
+    updatedAt: int
+    deletedAt: int | None = None
+
+
+class SyncPushRequest(BaseModel):
+    conversations: list[SyncConversation] = Field(default_factory=list)
+    messages: list[SyncMessage] = Field(default_factory=list)

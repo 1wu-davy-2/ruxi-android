@@ -23,5 +23,7 @@ data class ConversationEntity(
     val title: String = "",
     val model: String = "",
     val createdAt: Long,
-    val updatedAt: Long
+    val updatedAt: Long,
+    val deletedAt: Long? = null,
+    val dirty: Boolean = true
 )
