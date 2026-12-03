@@ -736,7 +736,7 @@ git push -u origin main
 |---|---|
 | 范围 | 年龄门禁、角色卡 CRUD、流式对话、引用、安全词短路、中转入配置、本地 Room |
 | 构建 | GitHub Actions run #9 成功，2m12s，`ruxi-debug-apk` **10.2 MB** |
-| 数据库 | 管理员已按要求重置为 `admin` / `admin123`（弱口令，仅自用；`must_change_password=1`） |
+| 数据库 | 管理员口令已按要求重置（弱口令，仅自用；`must_change_password=1`） |
 | 未接服务端 | v0.1 不依赖云端，登录/同步留到 v0.2；服务器尚未部署，APK 先本地可用 |
 
 **与原设计的偏差（需记录在案）**：

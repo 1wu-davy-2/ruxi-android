@@ -6,6 +6,14 @@ import { navigate } from '../router'
 import { useSession } from '../session'
 import { GENDER_LABEL, STATUS_LABEL, formatDate } from '../utils'
 
+function greeting(): string {
+  const hour = new Date().getHours()
+  if (hour < 6) return '夜深了'
+  if (hour < 12) return '早上好'
+  if (hour < 18) return '下午好'
+  return '晚上好'
+}
+
 export function ConsolePage() {
   const { user, loading, signOut, replaceUser } = useSession()
   const [fresh, setFresh] = useState<User | null>(null)
@@ -53,7 +61,7 @@ export function ConsolePage() {
         <div>
           <p className="eyebrow">控制台</p>
           <h1 className="page__title">
-            晚上好，<span className="page__title-accent">{account.username}</span>
+            {greeting()}，<span className="page__title-accent">{account.username}</span>
           </h1>
           <p className="page__sub">账号信息只在这里展示，不会出现在其它页面。</p>
         </div>

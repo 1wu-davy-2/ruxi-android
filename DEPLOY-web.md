@@ -76,7 +76,7 @@ docker compose logs -f --tail=100 web
 1. `DEV_RETURN_CODE=false`，否则任何人能在响应里拿到验证码。
 2. `COOKIE_SECURE=true` 并配 HTTPS（Caddy/Nginx）。当前只有 IP，先跑 HTTP，但会话 Cookie 会明文传输。
 3. 3306 安全组只放行服务器内网/固定 IP，不要对 `0.0.0.0/0`。
-4. 换掉 `admin123`，并在管理端确认 `must_change_password` 已处理。
+4. 换掉默认管理员口令，并在管理端确认 `must_change_password` 已处理。
 5. QQ 邮箱授权码一旦泄漏，去 QQ 邮箱设置里「删除/重新生成」。
 6. 容器不要用 root 之外的特权；本镜像默认非 root 运行需另加 `USER`（当前为默认 root，后续可加固）。
 
