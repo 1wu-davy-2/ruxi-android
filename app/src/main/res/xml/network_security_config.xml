@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  自用场景：允许用户填写 http:// 的局域网中转站（Android 9+ 默认禁止明文）。
+  注意：明文 HTTP 无法防中间人，设置页会提示风险；云端 API 仍强制 HTTPS。
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>
