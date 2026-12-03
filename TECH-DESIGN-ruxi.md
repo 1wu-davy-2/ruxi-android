@@ -729,3 +729,22 @@ git push -u origin main
 | 验证 | 中文写入回读正常；事务回滚后无残留；所有表 `utf8mb4` |
 
 **未做**：未创建只读/读写分离的运行时账号（当前 `ruxi` 对 `ruxi.*` 有 ALL PRIVILEGES，含 DROP）。建议后续用 root 建 `ruxi_app`（仅 SELECT/INSERT/UPDATE/DELETE）供服务运行，迁移用高权账号。
+
+### 16.5 v0.1 交付结果（2026-12-03 18:15）
+
+| 项 | 结果 |
+|---|---|
+| 范围 | 年龄门禁、角色卡 CRUD、流式对话、引用、安全词短路、中转入配置、本地 Room |
+| 构建 | GitHub Actions run #9 成功，2m12s，`ruxi-debug-apk` **10.2 MB** |
+| 数据库 | 管理员已按要求重置为 `admin` / `admin123`（弱口令，仅自用；`must_change_password=1`） |
+| 未接服务端 | v0.1 不依赖云端，登录/同步留到 v0.2；服务器尚未部署，APK 先本地可用 |
+
+**与原设计的偏差（需记录在案）**：
+
+1. **Room 用 2.7.1 + KAPT，而非 3.x + KSP**。原因：本地无法编译，KAPT 不引入额外版本坐标，降低首次跑通风险；Room 2.7 与 3.0 API 基本一致，后续可迁移。
+2. **SQLCipher 未接入**。v0.1 数据库为明文 SQLite，依赖设备沙箱与 `allowBackup=false`；整库加密留到 POC 通过后。
+3. **场景卡 / 世界书 / 摘要 / 记忆未实现**。Prompt 组装目前是 system（角色 + 底线 + 安全词 + 示例）→ 最近 20 条 → 本轮输入，八段式中的 3/4/5 段留空。
+4. **签名未固定**。CI 每次重新生成 debug keystore，覆盖安装需先卸载。
+5. **服务端代码尚未开始**。`server/db` 只有迁移与管理员脚本，Ktor 服务在 v0.2。
+
+**v0.1 已验证**：Room/KAPT 编译通过；`:app` 与 `:core:network` 编译通过；SSE 单测 8 项全过；APK 产出。**未验证**：真机运行、真实中转站流式、安全词交互（无设备/无 Key）。
