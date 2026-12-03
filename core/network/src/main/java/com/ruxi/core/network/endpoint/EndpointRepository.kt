@@ -7,6 +7,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import com.ruxi.core.network.model.EndpointProfile
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.decodeFromString
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 

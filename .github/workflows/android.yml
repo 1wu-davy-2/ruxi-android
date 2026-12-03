@@ -7,12 +7,12 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
 
@@ -49,13 +49,39 @@ jobs:
           echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
 
+      # 本机无法构建，CI 是唯一编译入口；失败日志推到 ci-log 分支便于排查。
       - name: Unit tests
-        run: gradle :core:network:testDebugUnitTest --no-daemon --stacktrace
+        id: unit_tests
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :core:network:testDebugUnitTest --no-daemon --stacktrace 2>&1 | tee -a ci-build.log
 
       - name: Assemble debug APK
-        run: gradle :app:assembleDebug --no-daemon --stacktrace
+        id: assemble
+        if: steps.unit_tests.outcome == 'success'
+        continue-on-error: true
+        run: |
+          set -o pipefail
+          gradle :app:assembleDebug --no-daemon --stacktrace 2>&1 | tee -a ci-build.log
+
+      - name: Publish failure log
+        if: steps.unit_tests.outcome == 'failure' || steps.assemble.outcome == 'failure'
+        continue-on-error: true
+        run: |
+          git config user.name "ruxi-ci"
+          git config user.email "ruxi-ci@users.noreply.github.com"
+          git checkout -B ci-log
+          git add -f ci-build.log
+          git commit -m "ci: failure log ${GITHUB_SHA::7}"
+          git push -f origin ci-log
+
+      - name: Fail job when build failed
+        if: steps.unit_tests.outcome == 'failure' || steps.assemble.outcome == 'failure'
+        run: exit 1
 
       - name: Upload APK
+        if: steps.assemble.outcome == 'success'
         uses: actions/upload-artifact@v4
         with:
           name: ruxi-debug-apk

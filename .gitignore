@@ -12,3 +12,5 @@ captures/
 *.keystore
 !keystore/debug.keystore
 .workbuddy/
+
+ci-build.log
