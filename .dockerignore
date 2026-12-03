@@ -1,0 +1,13 @@
+.git
+.gradle
+build
+**/build
+app/
+core/
+gradle/
+*.md
+web/node_modules
+web/dist
+web/.vite
+server/.env
+.env

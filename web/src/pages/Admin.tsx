@@ -1,0 +1,523 @@
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import {
+  ApiError,
+  api,
+  clearAdminSession,
+  describeError,
+  getAdminInfo,
+  setAdminSession,
+  type Admin,
+  type AdminUser,
+  type AuditItem,
+} from '../api'
+import { Alert } from '../components/Alert'
+import { Modal } from '../components/Modal'
+import { EmptyBlock, ErrorBlock, LoadingBlock } from '../components/States'
+import { STATUS_LABEL, actionLabel, formatDateTime, maskPhone } from '../utils'
+
+export function AdminPage() {
+  const [admin, setAdmin] = useState<Admin | null>(() => getAdminInfo())
+
+  function handleSignedIn(token: string, info: Admin) {
+    setAdminSession(token, info)
+    setAdmin(info)
+  }
+
+  function handleSignOut() {
+    clearAdminSession()
+    setAdmin(null)
+  }
+
+  if (!admin) return <AdminLogin onSignedIn={handleSignedIn} />
+  return <AdminWorkspace admin={admin} onSignOut={handleSignOut} />
+}
+
+/* ------------------------------------------------------------------ */
+/* 登录                                                                */
+/* ------------------------------------------------------------------ */
+
+function AdminLogin({ onSignedIn }: { onSignedIn: (token: string, admin: Admin) => void }) {
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [fieldErrors, setFieldErrors] = useState<{ username?: string; password?: string }>({})
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setError(null)
+
+    const next: { username?: string; password?: string } = {}
+    if (!username.trim()) next.username = '请输入管理员用户名。'
+    if (!password) next.password = '请输入密码。'
+    setFieldErrors(next)
+    if (Object.keys(next).length > 0) return
+
+    setSubmitting(true)
+    try {
+      const result = await api.adminLogin({ username: username.trim(), password })
+      onSignedIn(result.accessToken, result.admin)
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 403) {
+        setError('该账号没有管理员权限，无法进入管理端。')
+      } else {
+        setError(describeError(err, '登录失败，请检查用户名与密码。'))
+      }
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <div className="solo">
+      <div className="solo__intro">
+        <p className="eyebrow">管理端</p>
+        <h1 className="page__title">后台入口</h1>
+        <p className="page__sub">
+          只接受管理员账号。普通用户的登录凭证无法访问这里的任何接口。
+        </p>
+      </div>
+
+      <section className="card card--form" aria-labelledby="admin-login-title">
+        <header className="card__head">
+          <h2 className="card__title" id="admin-login-title">
+            管理员登录
+          </h2>
+          <p className="card__sub">凭证只保存在本页内存中，刷新后需重新登录。</p>
+        </header>
+
+        <form className="form" onSubmit={handleSubmit} noValidate>
+          <div className="field">
+            <label className="field__label" htmlFor="admin-username">
+              用户名
+            </label>
+            <input
+              id="admin-username"
+              className="input"
+              type="text"
+              autoComplete="username"
+              value={username}
+              onChange={(event) => {
+                setUsername(event.target.value)
+                setFieldErrors((prev) => ({ ...prev, username: undefined }))
+              }}
+              aria-invalid={Boolean(fieldErrors.username)}
+            />
+            {fieldErrors.username ? (
+              <p className="field__error" role="alert">
+                {fieldErrors.username}
+              </p>
+            ) : null}
+          </div>
+
+          <div className="field">
+            <label className="field__label" htmlFor="admin-password">
+              密码
+            </label>
+            <input
+              id="admin-password"
+              className="input"
+              type="password"
+              autoComplete="current-password"
+              value={password}
+              onChange={(event) => {
+                setPassword(event.target.value)
+                setFieldErrors((prev) => ({ ...prev, password: undefined }))
+              }}
+              aria-invalid={Boolean(fieldErrors.password)}
+            />
+            {fieldErrors.password ? (
+              <p className="field__error" role="alert">
+                {fieldErrors.password}
+              </p>
+            ) : null}
+          </div>
+
+          {error ? <Alert>{error}</Alert> : null}
+
+          <button type="submit" className="btn btn--primary btn--block" disabled={submitting}>
+            {submitting ? '正在验证…' : '进入管理端'}
+          </button>
+        </form>
+      </section>
+    </div>
+  )
+}
+
+/* ------------------------------------------------------------------ */
+/* 工作台                                                              */
+/* ------------------------------------------------------------------ */
+
+function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => void }) {
+  const [query, setQuery] = useState('')
+  const [appliedQuery, setAppliedQuery] = useState('')
+  const [users, setUsers] = useState<AdminUser[] | null>(null)
+  const [audit, setAudit] = useState<AuditItem[] | null>(null)
+  const [loadingUsers, setLoadingUsers] = useState(true)
+  const [loadingAudit, setLoadingAudit] = useState(true)
+  const [listError, setListError] = useState<string | null>(null)
+  const [auditError, setAuditError] = useState<string | null>(null)
+  const [denied, setDenied] = useState(false)
+  const [banTarget, setBanTarget] = useState<AdminUser | null>(null)
+  const [acting, setActing] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const isPermissionError = (error: unknown): boolean =>
+    error instanceof ApiError && (error.status === 401 || error.status === 403)
+
+  const loadUsers = useCallback(async (search: string) => {
+    setLoadingUsers(true)
+    try {
+      const result = await api.adminUsers(search)
+      setUsers(result.items)
+      setListError(null)
+      setDenied(false)
+    } catch (error) {
+      setUsers(null)
+      if (isPermissionError(error)) {
+        setDenied(true)
+      } else {
+        setListError(describeError(error, '用户列表加载失败，请稍后再试。'))
+      }
+    } finally {
+      setLoadingUsers(false)
+    }
+  }, [])
+
+  const loadAudit = useCallback(async () => {
+    setLoadingAudit(true)
+    try {
+      const result = await api.audit()
+      setAudit(result.items)
+      setAuditError(null)
+    } catch (error) {
+      setAudit(null)
+      setAuditError(describeError(error, '审计日志加载失败，请稍后再试。'))
+    } finally {
+      setLoadingAudit(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void loadUsers('')
+    void loadAudit()
+  }, [loadUsers, loadAudit])
+
+  function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const next = query.trim()
+    setAppliedQuery(next)
+    setNotice(null)
+    void loadUsers(next)
+  }
+
+  async function handleUnban(user: AdminUser) {
+    setActing(user.id)
+    setNotice(null)
+    try {
+      await api.unbanUser(user.id)
+      setNotice(`已解封 ${user.username}。`)
+      await Promise.all([loadUsers(appliedQuery), loadAudit()])
+    } catch (error) {
+      setListError(describeError(error, '解封失败，请稍后再试。'))
+    } finally {
+      setActing(null)
+    }
+  }
+
+  async function handleConfirmBan(reason: string) {
+    if (!banTarget) return
+    const target = banTarget
+    await api.banUser(target.id, reason)
+    setBanTarget(null)
+    setNotice(`已封禁 ${target.username}。`)
+    await Promise.all([loadUsers(appliedQuery), loadAudit()])
+  }
+
+  if (denied) {
+    return (
+      <div className="solo">
+        <div className="solo__intro">
+          <p className="eyebrow">管理端</p>
+          <h1 className="page__title">无权限</h1>
+        </div>
+        <Alert tone="warn" title="当前凭证没有管理员权限">
+          请使用管理员账号重新登录。普通用户的登录凭证不能用于管理接口（服务端返回 403）。
+        </Alert>
+        <button type="button" className="btn btn--primary btn--block" onClick={onSignOut}>
+          使用管理员账号登录
+        </button>
+      </div>
+    )
+  }
+
+  return (
+    <div className="page">
+      <header className="page__head">
+        <div>
+          <p className="eyebrow">管理端</p>
+          <h1 className="page__title">用户与审计</h1>
+          <p className="page__sub">
+            当前管理员：{admin.username}
+            <span className="dot-sep" aria-hidden="true">
+              ·
+            </span>
+            角色 {admin.role}
+          </p>
+        </div>
+        <div className="page__actions">
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onSignOut}>
+            退出管理端
+          </button>
+        </div>
+      </header>
+
+      {notice ? <Alert tone="ok">{notice}</Alert> : null}
+      {listError ? <Alert>{listError}</Alert> : null}
+
+      <section className="card" aria-labelledby="users-title">
+        <header className="card__head card__head--row">
+          <div>
+            <h2 className="card__title card__title--sm" id="users-title">
+              用户列表
+            </h2>
+            <p className="card__sub">
+              {loadingUsers
+                ? '正在读取…'
+                : users
+                  ? `共 ${users.length} 条${appliedQuery ? `（关键词：${appliedQuery}）` : ''}`
+                  : '—'}
+            </p>
+          </div>
+          <form className="search" onSubmit={handleSearch} role="search">
+            <input
+              className="input input--search"
+              type="search"
+              name="q"
+              placeholder="搜索用户名 / 邮箱 / 手机号"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              aria-label="搜索用户"
+            />
+            <button type="submit" className="btn btn--ghost btn--sm">
+              搜索
+            </button>
+          </form>
+        </header>
+
+        {loadingUsers ? (
+          <LoadingBlock label="正在加载用户…" />
+        ) : users && users.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">用户名</th>
+                  <th scope="col">邮箱</th>
+                  <th scope="col">手机</th>
+                  <th scope="col">状态</th>
+                  <th scope="col">注册时间</th>
+                  <th scope="col" className="table__action-head">
+                    操作
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {users.map((user) => {
+                  const banned = user.status === 'BANNED'
+                  return (
+                    <tr key={user.id}>
+                      <td>
+                        <span className="table__name">{user.username}</span>
+                      </td>
+                      <td className="table__muted">{user.email}</td>
+                      <td className="table__muted">{maskPhone(user.phone)}</td>
+                      <td>
+                        <span className={banned ? 'status status--banned' : 'status status--active'}>
+                          <span className="status__dot" aria-hidden="true" />
+                          {STATUS_LABEL[user.status] ?? user.status}
+                        </span>
+                        {banned && user.banReason ? (
+                          <span className="table__reason" title={user.banReason}>
+                            {user.banReason}
+                          </span>
+                        ) : null}
+                      </td>
+                      <td className="table__muted">{formatDateTime(user.createdAt)}</td>
+                      <td className="table__action">
+                        {banned ? (
+                          <button
+                            type="button"
+                            className="btn btn--ghost btn--xs"
+                            onClick={() => handleUnban(user)}
+                            disabled={acting === user.id}
+                          >
+                            {acting === user.id ? '处理中…' : '解封'}
+                          </button>
+                        ) : (
+                          <button
+                            type="button"
+                            className="btn btn--danger btn--xs"
+                            onClick={() => {
+                              setNotice(null)
+                              setBanTarget(user)
+                            }}
+                          >
+                            封禁
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
+        ) : listError ? (
+          <ErrorBlock message={listError} onRetry={() => loadUsers(appliedQuery)} />
+        ) : (
+          <EmptyBlock
+            title={appliedQuery ? '没有匹配的用户' : '还没有用户'}
+            description={
+              appliedQuery ? '换个关键词再试，或清空搜索查看全部。' : '新注册的账号会出现在这里。'
+            }
+            action={
+              appliedQuery ? (
+                <button
+                  type="button"
+                  className="btn btn--ghost btn--sm"
+                  onClick={() => {
+                    setQuery('')
+                    setAppliedQuery('')
+                    void loadUsers('')
+                  }}
+                >
+                  清空搜索
+                </button>
+              ) : undefined
+            }
+          />
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="audit-title">
+        <header className="card__head">
+          <h2 className="card__title card__title--sm" id="audit-title">
+            最近审计日志
+          </h2>
+          <p className="card__sub">最近 50 条管理动作，按时间倒序。</p>
+        </header>
+
+        {loadingAudit ? (
+          <LoadingBlock label="正在加载日志…" />
+        ) : audit && audit.length > 0 ? (
+          <ul className="audit">
+            {audit.map((item) => (
+              <li className="audit__item" key={item.id}>
+                <span className="audit__action">{actionLabel(item.action)}</span>
+                <span className="audit__target" title={item.detail ?? undefined}>
+                  {item.targetType}
+                  {item.targetId ? <span className="audit__id"> · {item.targetId}</span> : null}
+                </span>
+                <time className="audit__time" dateTime={item.createdAt}>
+                  {formatDateTime(item.createdAt)}
+                </time>
+              </li>
+            ))}
+          </ul>
+        ) : auditError ? (
+          <ErrorBlock message={auditError} onRetry={loadAudit} />
+        ) : (
+          <EmptyBlock title="暂时没有审计记录" description="封禁、解封等操作会记录在这里。" />
+        )}
+      </section>
+
+      {banTarget ? (
+        <BanDialog
+          user={banTarget}
+          onClose={() => setBanTarget(null)}
+          onConfirm={handleConfirmBan}
+        />
+      ) : null}
+    </div>
+  )
+}
+
+function BanDialog({
+  user,
+  onClose,
+  onConfirm,
+}: {
+  user: AdminUser
+  onClose: () => void
+  onConfirm: (reason: string) => Promise<void>
+}) {
+  const [reason, setReason] = useState('')
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleConfirm() {
+    const trimmed = reason.trim()
+    if (trimmed.length < 2) {
+      setError('请填写封禁原因，至少 2 个字符。')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      await onConfirm(trimmed)
+    } catch (err) {
+      setError(describeError(err, '封禁失败，请稍后再试。'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`封禁 ${user.username}`}
+      description="封禁后该账号将无法使用云端服务，原因会记入审计日志。"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={submitting}>
+            取消
+          </button>
+          <button
+            type="button"
+            className="btn btn--danger"
+            onClick={handleConfirm}
+            disabled={submitting}
+          >
+            {submitting ? '正在封禁…' : '确认封禁'}
+          </button>
+        </>
+      }
+    >
+      <label className="field__label" htmlFor="ban-reason">
+        封禁原因<span className="field__hint">必填</span>
+      </label>
+      <textarea
+        id="ban-reason"
+        className="input input--area"
+        rows={4}
+        maxLength={200}
+        placeholder="例如：多次发布违规内容"
+        value={reason}
+        onChange={(event) => {
+          setReason(event.target.value)
+          setError(null)
+        }}
+        aria-invalid={Boolean(error)}
+      />
+      <div className="field__meta">
+        <span>{reason.trim().length} / 200</span>
+      </div>
+      {error ? (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
+  )
+}

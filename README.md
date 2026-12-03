@@ -9,6 +9,32 @@
 - **v0.1（已交付）**：年龄门禁 + 角色卡 + 本地对话 + 流式生成 + 引用 + 安全词 + 中转入配置；CI 出包 `ruxi-debug-apk`（10.2 MB）
 - **v0.2（待做）**：账号注册/登录（18+ 门禁前置）、云端同步、上下文压缩、管理员审查
 
+## 云端 Web（PC）
+
+- 前端：React 18 + TypeScript + Vite（`web/`）
+- 后端：Python 3.12 + FastAPI + SQLAlchemy + MariaDB（`server/app/`）
+- 邮件：QQ SMTP（465/SSL），验证码 10 分钟有效、5 次尝试上限、60 秒频控
+- 管理端：用户检索、封禁/解封、审计日志
+- 部署：单容器同时托管 API 与静态页，见 `DEPLOY-web.md`
+
+本地开发：
+
+```bash
+# 后端（读取 server/.env）
+set -a && . server/.env && set +a
+python -m uvicorn app.main:app --app-dir server --reload --port 8000
+
+# 前端（Vite 代理 /api 到 8000）
+cd web && npm install && npm run dev
+```
+
+Docker：
+
+```bash
+cp server/.env.example server/.env   # 填真实值
+docker compose up -d --build
+```
+
 > v0.1 是**本地优先**版本：对话与角色卡都在设备上，不依赖服务器即可使用；云端库已建好，等 v0.2 接入。
 
 ## 技术栈
