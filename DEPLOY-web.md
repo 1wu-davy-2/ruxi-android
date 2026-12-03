@@ -6,6 +6,18 @@
 
 上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
 
+### 构建报 `Could not find a version that satisfies the requirement uvicorn`
+
+不是版本写错（0.34.0 在 PyPI 与各镜像都存在），是宿主机到索引源的请求超时/被截断。部署包已默认使用**腾讯云 PyPI 镜像**，并带 5 次重试与官方源兜底。
+
+若仍失败，在 `server/.env` 或部署包 `.env` 里追加后重建：
+
+```bash
+PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
+```
+
+（阿里云与腾讯云镜像均已实测可拉到 `uvicorn==0.34.0`；清华源在部分网络下会返回空索引。）
+
 ## 形态
 
 单容器：FastAPI 提供 `/api/*`，同一进程托管 React 构建产物（`/`）。
