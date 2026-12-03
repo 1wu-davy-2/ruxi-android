@@ -5,12 +5,16 @@ import android.content.Context
 import com.ruxi.app.data.ChatRepository
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
+import com.ruxi.app.data.cloud.CloudAuthRepository
+import com.ruxi.app.data.cloud.CloudConfigStore
 import com.ruxi.core.database.RuxiDatabase
 import com.ruxi.core.network.LlmGateway
 import com.ruxi.core.network.NetworkModule
 import com.ruxi.core.network.endpoint.EndpointRepository
 import com.ruxi.core.network.openai.OpenAiCompatibleClient
 import com.ruxi.core.network.security.SecretStore
+import okhttp3.OkHttpClient
+import java.util.concurrent.TimeUnit
 
 class RuxiApp : Application() {
 
@@ -46,4 +50,16 @@ class AppContainer(context: Context) {
     val chatRepository = ChatRepository(database)
 
     val profileStore = ProfileStore(appContext)
+
+    val cloudConfigStore = CloudConfigStore(appContext)
+
+    val cloudAuthRepository = CloudAuthRepository(
+        client = OkHttpClient.Builder()
+            .connectTimeout(10, TimeUnit.SECONDS)
+            .readTimeout(25, TimeUnit.SECONDS)
+            .build(),
+        json = json,
+        secretStore = secretStore,
+        configStore = cloudConfigStore
+    )
 }

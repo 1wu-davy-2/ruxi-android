@@ -1,21 +1,25 @@
 package com.ruxi.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Face
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -24,12 +28,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.ruxi.app.RuxiApp
 import com.ruxi.app.data.LocalProfile
+import com.ruxi.app.data.ProfileState
+import com.ruxi.app.ui.account.AccountScreen
 import com.ruxi.app.ui.age.AgeGateScreen
 import com.ruxi.app.ui.chat.ChatScreen
 import com.ruxi.app.ui.roles.RoleEditScreen
@@ -41,18 +48,31 @@ import kotlinx.coroutines.launch
 fun AppRoot() {
     val context = LocalContext.current
     val app = context.applicationContext as RuxiApp
-    val profile by app.container.profileStore.profile.collectAsState(initial = null)
+    val state by app.container.profileStore.state.collectAsState(initial = ProfileState.Loading)
     val scope = rememberCoroutineScope()
 
-    val current = profile
-    when {
-        current == null -> LoadingScreen()
-        !current.adultConfirmed -> AgeGateScreen(
+    LaunchedEffect(Unit) {
+        app.container.cloudAuthRepository.bootstrap()
+    }
+
+    when (val current = state) {
+        ProfileState.Loading -> LoadingScreen()
+        ProfileState.Missing -> AgeGateScreen(
             onConfirm = { nickname, gender, birthDate ->
                 scope.launch { app.container.profileStore.save(nickname, gender, birthDate) }
             }
         )
-        else -> MainShell(current)
+        is ProfileState.Ready -> {
+            if (current.profile.adultConfirmed) {
+                MainShell(current.profile)
+            } else {
+                AgeGateScreen(
+                    onConfirm = { nickname, gender, birthDate ->
+                        scope.launch { app.container.profileStore.save(nickname, gender, birthDate) }
+                    }
+                )
+            }
+        }
     }
 }
 
@@ -64,7 +84,20 @@ private fun LoadingScreen() {
             .background(Color(0xFF0B0A0F)),
         contentAlignment = Alignment.Center
     ) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = "入戏",
+                style = MaterialTheme.typography.displaySmall,
+                fontWeight = FontWeight.Light,
+                letterSpacing = 10.sp,
+                color = MaterialTheme.colorScheme.onBackground
+            )
+            Spacer(Modifier.height(20.dp))
+            CircularProgressIndicator(
+                color = MaterialTheme.colorScheme.primary,
+                strokeWidth = 2.dp
+            )
+        }
     }
 }
 
@@ -96,13 +129,19 @@ private fun MainShell(profile: LocalProfile) {
                 NavigationBarItem(
                     selected = tab == 0,
                     onClick = { tab = 0 },
-                    icon = { Text("角") },
+                    icon = { Icon(Icons.Default.Face, contentDescription = null) },
                     label = { Text("角色") }
                 )
                 NavigationBarItem(
                     selected = tab == 1,
                     onClick = { tab = 1 },
-                    icon = { Text("设") },
+                    icon = { Icon(Icons.Default.Person, contentDescription = null) },
+                    label = { Text("账号") }
+                )
+                NavigationBarItem(
+                    selected = tab == 2,
+                    onClick = { tab = 2 },
+                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
                     label = { Text("设置") }
                 )
             }
@@ -115,6 +154,7 @@ private fun MainShell(profile: LocalProfile) {
                     onEdit = { editingId = it; editorVisible = true },
                     onCreate = { editingId = null; editorVisible = true }
                 )
+                1 -> AccountScreen(profile = profile)
                 else -> SettingsScreen(profile = profile)
             }
         }

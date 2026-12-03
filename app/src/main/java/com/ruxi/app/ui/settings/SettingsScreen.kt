@@ -28,6 +28,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,6 +50,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ruxi.app.RuxiApp
 import com.ruxi.app.data.LocalProfile
 import com.ruxi.app.ui.viewModelFactory
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 @Composable
@@ -62,6 +64,12 @@ fun SettingsScreen(profile: LocalProfile) {
     )
     val scope = rememberCoroutineScope()
     var showResetDialog by remember { mutableStateOf(false) }
+    var cloudBase by remember { mutableStateOf("") }
+    var cloudSaved by remember { mutableStateOf(false) }
+
+    LaunchedEffect(Unit) {
+        cloudBase = container.cloudConfigStore.baseUrl.first()
+    }
 
     Box(
         modifier = Modifier
@@ -176,6 +184,50 @@ fun SettingsScreen(profile: LocalProfile) {
                     }
                     if (vm.hasStoredKey) {
                         TextButton(onClick = vm::forgetKey) { Text("清除本机密钥") }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(14.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+            ) {
+                Column(Modifier.padding(20.dp)) {
+                    Text("云端服务", style = MaterialTheme.typography.titleMedium)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = "账号注册、登录与封禁状态都走这个地址。",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    OutlinedTextField(
+                        value = cloudBase,
+                        onValueChange = { cloudBase = it; cloudSaved = false },
+                        label = { Text("服务地址") },
+                        placeholder = { Text("http://101.43.75.72:8000") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        TextButton(onClick = {
+                            scope.launch {
+                                container.cloudConfigStore.save(cloudBase)
+                                cloudBase = container.cloudConfigStore.baseUrl.first()
+                                cloudSaved = true
+                            }
+                        }) { Text("保存地址") }
+                        if (cloudSaved) {
+                            Text(
+                                text = "已保存，账号页会立即使用新地址",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.secondary
+                            )
+                        }
                     }
                 }
             }
