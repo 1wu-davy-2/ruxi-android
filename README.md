@@ -6,7 +6,7 @@
 
 - **阶段一**：调研完成 → `RESEARCH-ruxi.md`
 - **阶段二**：技术设计与模块拆分 → `TECH-DESIGN-ruxi.md`
-- **阶段三 · 模块一**：项目骨架 + `core-network`（接入点配置、Key 加密存储、SSE 流式）
+- **阶段三 · 模块一**：项目骨架 + `core-network`（接入点配置、Key 加密存储、SSE 流式）—— 已通过 CI，APK 可下载
 
 ## 技术栈
 
@@ -19,7 +19,9 @@
 
 > 本机没有 Android SDK，构建统一走 GitHub Actions。
 
-推送到 `main` 后，在 Actions 页面下载 `ruxi-debug-apk` 产物。
+推送到 `main` 后，在 Actions 页面下载 `ruxi-debug-apk` 产物（首次构建约 2–3 分钟，APK 约 10 MB）。
+
+> 当前使用 CI 临时生成的 debug 签名，**每次构建签名不同**：安装新版前需要先卸载旧版。固定签名会在模块二补上。
 
 ```bash
 git init

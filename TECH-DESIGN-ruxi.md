@@ -712,5 +712,6 @@ git push -u origin main
 ### 16.3 已知待办（模块二之前处理）
 
 1. **固定 debug 签名**：当前 CI 每次生成新 debug keystore，升级安装需先卸载。下一轮提交固定 `keystore/debug.keystore`。
-2. **CI 首次构建验证**：本地无 Gradle/Android SDK，版本组合（AGP 8.7.3 / Kotlin 2.0.21 / Compose BOM 2024.12.01）需由 Actions 实际跑通后才能确认。
-3. **推送**：本机有 git 但目录尚未 `git init`，SSH key 是否已添加到 GitHub 需你确认。
+2. ~~**CI 首次构建验证**~~：已跑通（run #5，2m38s，产物 `ruxi-debug-apk` 9.86 MB，sha256 `85cebc…`）。过程中修掉三处问题：`setup-android` action 在当前 runner 失败、SSE 的 CRLF 行边界、`:app` 编译类路径缺少 `Json`/OkHttp。版本组合 AGP 8.7.3 / Kotlin 2.0.21 / Compose BOM 2024.12.01 / Gradle 8.9 已验证可用。
+3. **推送**：已用本机 SSH key 推送 `main`（身份 `1wu-davy-2`）。
+4. **失败日志通道**：CI 失败时会把构建日志推到 `ci-log` 分支，便于在无本地 SDK 的情况下定位编译错误；稳定后可移除。
