@@ -13,16 +13,24 @@ RUN npm run build
 
 FROM python:3.12-slim AS runtime
 ARG PIP_INDEX_URL=https://pypi.org/simple
+# 只有显式给了才追加；默认不挂官方源，避免部分网络下 files.pythonhosted.org 超时
+ARG PIP_EXTRA_INDEX_URL=
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
     PIP_NO_CACHE_DIR=1
 
 WORKDIR /app
 COPY server/requirements.txt ./
-RUN pip install --no-cache-dir --retries 5 --timeout 60 \
-        --index-url "$PIP_INDEX_URL" \
-        --extra-index-url https://pypi.org/simple \
-        -r requirements.txt
+RUN if [ -n "$PIP_EXTRA_INDEX_URL" ]; then \
+        pip install --no-cache-dir --retries 5 --timeout 60 \
+            --index-url "$PIP_INDEX_URL" \
+            --extra-index-url "$PIP_EXTRA_INDEX_URL" \
+            -r requirements.txt; \
+    else \
+        pip install --no-cache-dir --retries 5 --timeout 60 \
+            --index-url "$PIP_INDEX_URL" \
+            -r requirements.txt; \
+    fi
 COPY server/app ./app
 COPY --from=web /web/dist ./static
 

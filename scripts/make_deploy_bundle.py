@@ -19,6 +19,7 @@ COMPOSE = """services:
       dockerfile: server/Dockerfile
       args:
         PIP_INDEX_URL: ${PIP_INDEX_URL:-https://mirrors.cloud.tencent.com/pypi/simple}
+        PIP_EXTRA_INDEX_URL: ${PIP_EXTRA_INDEX_URL:-}
         NPM_REGISTRY: ${NPM_REGISTRY:-https://registry.npmmirror.com}
     image: ruxi-web:latest
     env_file:
@@ -51,6 +52,10 @@ $COMPOSE up -d --build
 
 echo
 $COMPOSE ps
+echo
+echo "[ruxi] 清理悬空镜像与过期构建缓存…"
+docker image prune -f >/dev/null 2>&1 || true
+docker builder prune -f --keep-storage 2GB >/dev/null 2>&1 || true
 echo
 echo "[ruxi] 完成。健康检查：curl http://127.0.0.1:8000/api/health"
 echo "[ruxi] 浏览器访问：http://<服务器公网IP>:8000/"
@@ -97,6 +102,7 @@ README = """入戏 · 云端 Web 部署包
   - 数据库连不上：确认 .env 的 RUXI_DB_HOST 可达，且 3306 对本机放行
   - 邮件发不出：QQ 邮箱必须用授权码而非登录密码；看 logs 里的 smtp 报错
   - 重新构建：再次执行 bash start.sh（会复用 Docker 层缓存）
+  - 构建结束会自动执行 docker image prune 与 builder prune（缓存保留 2GB）
   - 停止：docker compose down
 
 安全提醒

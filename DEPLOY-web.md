@@ -6,17 +6,29 @@
 
 上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
 
-### 构建报 `Could not find a version that satisfies the requirement uvicorn`
+### 构建在 pip 阶段失败
 
-不是版本写错（0.34.0 在 PyPI 与各镜像都存在），是宿主机到索引源的请求超时/被截断。部署包已默认使用**腾讯云 PyPI 镜像**，并带 5 次重试与官方源兜底。
+两种表现，原因不同：
 
-若仍失败，在 `server/.env` 或部署包 `.env` 里追加后重建：
+| 报错 | 原因 | 处理 |
+|---|---|---|
+| `Could not find a version ... (from versions: none)` | 索引页请求被截断/超时 | 部署包默认腾讯云 PyPI 镜像 |
+| `ReadTimeoutError ... files.pythonhosted.org` | 额外索引把流量引到官方文件站 | 部署包默认**不再**追加官方源 |
+
+部署包默认只走 `https://mirrors.cloud.tencent.com/pypi/simple`，并带 5 次重试与 60s 超时。已按服务器平台（cp312 / manylinux x86_64）实际下载验证：21 个依赖（含 `uvicorn[standard]` 的 uvloop/httptools/watchfiles）全部可解析。
+
+需要额外源时显式给：
+
+```bash
+# 可选，默认空
+PIP_EXTRA_INDEX_URL=https://pypi.org/simple
+```
+
+备选镜像（同样实测可拉到 `uvicorn==0.34.0`）：
 
 ```bash
 PIP_INDEX_URL=https://mirrors.aliyun.com/pypi/simple
 ```
-
-（阿里云与腾讯云镜像均已实测可拉到 `uvicorn==0.34.0`；清华源在部分网络下会返回空索引。）
 
 ## 形态
 
