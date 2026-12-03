@@ -1,5 +1,11 @@
 # 云端 Web 部署（Docker）
 
+## 离线部署包
+
+项目下的 `deploy/ruxi/` 是**可直接上传的完整目录**（源码 + Dockerfile + compose + 已填好的 `.env`），并附带 `deploy/ruxi-web-deploy.zip` 单文件包。该目录含真实密钥，已被 `.gitignore` 排除，不会进入仓库。
+
+上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
+
 ## 形态
 
 单容器：FastAPI 提供 `/api/*`，同一进程托管 React 构建产物（`/`）。
