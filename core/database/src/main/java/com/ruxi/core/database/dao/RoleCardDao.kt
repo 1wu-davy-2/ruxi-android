@@ -24,4 +24,7 @@ interface RoleCardDao {
 
     @Query("DELETE FROM role_cards WHERE id = :id")
     suspend fun delete(id: String)
+
+    @Query("SELECT COUNT(*) FROM role_cards")
+    suspend fun countRoles(): Int
 }

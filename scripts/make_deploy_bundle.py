@@ -126,6 +126,12 @@ def main() -> None:
         dirs_exist_ok=True,
     )
     shutil.copytree(
+        ROOT / "server" / "db",
+        OUT / "server" / "db",
+        ignore=shutil.ignore_patterns("__pycache__", "*.pyc"),
+        dirs_exist_ok=True,
+    )
+    shutil.copytree(
         ROOT / "web",
         OUT / "web",
         ignore=shutil.ignore_patterns("node_modules", "dist", ".vite", ".gitignore"),
