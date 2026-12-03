@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 import java.time.LocalDate
@@ -52,8 +53,10 @@ class ProfileStore(private val context: Context) {
         .onStart { emit(ProfileState.Loading) }
         .catch { emit(ProfileState.Missing) }
 
-    /** 给只关心「有没有资料」的调用方用的便捷视图。 */
-    val profile: Flow<LocalProfile?> = state.map { (it as? ProfileState.Ready)?.profile }
+    /** 给只关心「有没有资料」的调用方用的便捷视图；跳过 Loading，避免首次取到 null。 */
+    val profile: Flow<LocalProfile?> = state
+        .filter { it !is ProfileState.Loading }
+        .map { (it as? ProfileState.Ready)?.profile }
 
     suspend fun save(nickname: String, gender: String, birthDate: String) {
         context.profileDataStore.edit { prefs ->
