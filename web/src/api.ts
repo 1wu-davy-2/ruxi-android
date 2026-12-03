@@ -39,6 +39,35 @@ export interface AuditItem {
   createdAt: string
 }
 
+export interface AdminKey {
+  id: string
+  userId: string
+  username: string
+  provider: string
+  baseUrl: string
+  model: string
+  keyHint: string
+  disabled: boolean
+  updatedAt: string
+}
+
+export interface AdminConversation {
+  id: string
+  userId: string
+  username: string
+  roleName: string
+  title: string
+  model: string
+  updatedAt: string
+}
+
+export interface AdminMessage {
+  id: string
+  role: string
+  content: string
+  createdAt: string
+}
+
 export interface SessionPayload {
   accessToken: string
   user: User
@@ -99,7 +128,7 @@ export function clearAdminSession(): void {
 /* ------------------------------------------------------------------ */
 
 interface RequestOptions {
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'DELETE'
   body?: unknown
   scope?: Scope
   /** 401 时不尝试 refresh（refresh / 登录 / 注册自身用） */
@@ -305,6 +334,30 @@ export const api = {
 
   audit(limit = 50) {
     return request<{ items: AuditItem[] }>(`/api/admin/audit?limit=${limit}`, { scope: 'admin' })
+  },
+
+  adminConversations(limit = 50) {
+    return request<{ items: AdminConversation[] }>(`/api/admin/conversations?limit=${limit}`, {
+      scope: 'admin',
+    })
+  },
+
+  adminMessages(id: string, limit = 200) {
+    return request<{ conversation: { roleName: string; username?: string }; items: AdminMessage[] }>(
+      `/api/admin/conversations/${encodeURIComponent(id)}/messages?limit=${limit}`,
+      { scope: 'admin' },
+    )
+  },
+
+  adminKeys(limit = 100) {
+    return request<{ items: AdminKey[] }>(`/api/admin/keys?limit=${limit}`, { scope: 'admin' })
+  },
+
+  deleteAdminKey(id: string) {
+    return request<{ ok: boolean }>(`/api/admin/keys/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+      scope: 'admin',
+    })
   },
 }
 

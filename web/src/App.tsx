@@ -2,9 +2,6 @@ import { useEffect } from 'react'
 import { EmptyBlock } from './components/States'
 import { TopBar } from './components/TopBar'
 import { AdminPage } from './pages/Admin'
-import { ConsolePage } from './pages/Console'
-import { HomePage } from './pages/Home'
-import { LoginPage } from './pages/Login'
 import { navigate, useRoute } from './router'
 import { SessionProvider } from './session'
 
@@ -20,25 +17,22 @@ function AppShell() {
   const route = useRoute()
 
   useEffect(() => {
-    if (!window.location.hash) navigate('/', true)
+    if (window.location.hash !== '#/admin') navigate('/admin', true)
   }, [])
 
   return (
     <div className="app">
       <TopBar route={route} />
       <main className="shell">
-        {route === '/' ? <HomePage /> : null}
-        {route === '/login' ? <LoginPage /> : null}
-        {route === '/console' ? <ConsolePage /> : null}
-        {route === '/admin' ? <AdminPage /> : null}
-        {route !== '/' && route !== '/login' && route !== '/console' && route !== '/admin' ? (
+        {route === '/admin' || route === '/' ? <AdminPage /> : null}
+        {route !== '/admin' && route !== '/' ? (
           <div className="page">
             <EmptyBlock
-              title="这页还不存在"
-              description="地址可能输错了，回到首页重新开始。"
+              title="只有管理端"
+              description="用户端已迁移到 App，这里仅保留管理功能。"
               action={
-                <button type="button" className="btn btn--primary btn--sm" onClick={() => navigate('/')}>
-                  回到首页
+                <button type="button" className="btn btn--primary btn--sm" onClick={() => navigate('/admin')}>
+                  前往管理端
                 </button>
               }
             />
@@ -46,8 +40,8 @@ function AppShell() {
         ) : null}
       </main>
       <footer className="sitefoot">
-        <p>入戏 · 云端账号中心</p>
-        <p>仅面向 18 岁以上用户 · 登录凭证不落盘</p>
+        <p>入戏 · 云端管理端</p>
+        <p>仅管理员可访问 · 会话与密钥按既定方案明文/加密分级存储</p>
       </footer>
     </div>
   )

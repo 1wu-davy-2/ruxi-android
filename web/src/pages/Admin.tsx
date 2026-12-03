@@ -7,6 +7,9 @@ import {
   getAdminInfo,
   setAdminSession,
   type Admin,
+  type AdminConversation,
+  type AdminKey,
+  type AdminMessage,
   type AdminUser,
   type AuditItem,
 } from '../api'
@@ -161,6 +164,11 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null)
   const [acting, setActing] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [conversations, setConversations] = useState<AdminConversation[] | null>(null)
+  const [keys, setKeys] = useState<AdminKey[] | null>(null)
+  const [openedMessages, setOpenedMessages] = useState<{ id: string; items: AdminMessage[] } | null>(null)
+  const [loadingExtra, setLoadingExtra] = useState(true)
+  const [extraError, setExtraError] = useState<string | null>(null)
 
   const isPermissionError = (error: unknown): boolean =>
     error instanceof ApiError && (error.status === 401 || error.status === 403)
@@ -198,10 +206,47 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
     }
   }, [])
 
+  const loadExtra = useCallback(async () => {
+    setLoadingExtra(true)
+    try {
+      const [conversationResult, keyResult] = await Promise.all([
+        api.adminConversations(),
+        api.adminKeys(),
+      ])
+      setConversations(conversationResult.items)
+      setKeys(keyResult.items)
+      setExtraError(null)
+    } catch (error) {
+      setExtraError(describeError(error, '会话与密钥加载失败，请稍后再试。'))
+    } finally {
+      setLoadingExtra(false)
+    }
+  }, [])
+
+  async function openConversation(id: string) {
+    try {
+      const result = await api.adminMessages(id)
+      setOpenedMessages({ id, items: result.items })
+    } catch (error) {
+      setExtraError(describeError(error, '会话内容读取失败。'))
+    }
+  }
+
+  async function removeKey(id: string) {
+    try {
+      await api.deleteAdminKey(id)
+      setNotice('已删除该用户的云端密钥。')
+      await loadExtra()
+    } catch (error) {
+      setExtraError(describeError(error, '删除失败。'))
+    }
+  }
+
   useEffect(() => {
     void loadUsers('')
     void loadAudit()
-  }, [loadUsers, loadAudit])
+    void loadExtra()
+  }, [loadUsers, loadAudit, loadExtra])
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -429,6 +474,102 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
           <ErrorBlock message={auditError} onRetry={loadAudit} />
         ) : (
           <EmptyBlock title="暂时没有审计记录" description="封禁、解封等操作会记录在这里。" />
+        )}
+      </section>
+
+      <section className="card" aria-labelledby="conv-title">
+        <header className="card__head">
+          <h2 className="card__title card__title--sm" id="conv-title">
+            会话管理
+          </h2>
+          <p className="card__sub">来自 App 的定时同步；点击展开消息（按既定方案为明文存储）。</p>
+        </header>
+        {loadingExtra ? (
+          <LoadingBlock label="正在加载会话…" />
+        ) : conversations && conversations.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">角色</th>
+                  <th scope="col">用户</th>
+                  <th scope="col">标题</th>
+                  <th scope="col">最近更新</th>
+                  <th scope="col" className="table__action-head">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {conversations.map((item) => (
+                  <tr key={item.id}>
+                    <td className="table__name">{item.roleName}</td>
+                    <td className="table__muted">{item.username || item.userId}</td>
+                    <td className="table__muted">{item.title || '—'}</td>
+                    <td className="table__muted">{formatDateTime(item.updatedAt)}</td>
+                    <td className="table__action">
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => void openConversation(item.id)}>
+                        查看
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyBlock title="还没有云端会话" description="App 每 15 分钟同步一次，登录账号后才会上传。" />
+        )}
+        {openedMessages ? (
+          <ul className="audit">
+            {openedMessages.items.map((message) => (
+              <li className="audit__item" key={message.id}>
+                <span className="audit__action">{message.role === 'USER' ? '用户' : '角色'}</span>
+                <span className="audit__target">{message.content}</span>
+                <time className="audit__time">{formatDateTime(message.createdAt)}</time>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
+
+      <section className="card" aria-labelledby="keys-title">
+        <header className="card__head">
+          <h2 className="card__title card__title--sm" id="keys-title">
+            API Key 管理
+          </h2>
+          <p className="card__sub">用户可在 App 内自行上传；服务端加密存储，这里只显示尾号。</p>
+        </header>
+        {extraError ? <ErrorBlock message={extraError} onRetry={loadExtra} /> : null}
+        {keys && keys.length > 0 ? (
+          <div className="table-wrap">
+            <table className="table">
+              <thead>
+                <tr>
+                  <th scope="col">用户</th>
+                  <th scope="col">中转站</th>
+                  <th scope="col">模型</th>
+                  <th scope="col">尾号</th>
+                  <th scope="col" className="table__action-head">操作</th>
+                </tr>
+              </thead>
+              <tbody>
+                {keys.map((key) => (
+                  <tr key={key.id}>
+                    <td className="table__name">{key.username || key.userId}</td>
+                    <td className="table__muted">{key.baseUrl}</td>
+                    <td className="table__muted">{key.model}</td>
+                    <td className="table__muted">••••{key.keyHint}</td>
+                    <td className="table__action">
+                      <button type="button" className="btn btn--ghost btn--sm" onClick={() => void removeKey(key.id)}>
+                        删除
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <EmptyBlock title="还没有云端密钥" description="用户在 App 设置页上传后会出现在这里。" />
         )}
       </section>
 

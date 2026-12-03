@@ -39,6 +39,7 @@ import com.ruxi.app.data.LocalProfile
 import com.ruxi.app.data.ProfileState
 import com.ruxi.app.ui.account.AccountScreen
 import com.ruxi.app.ui.age.AgeGateScreen
+import com.ruxi.app.ui.chat.ChatScreen
 import com.ruxi.app.ui.inbox.InboxScreen
 import com.ruxi.app.ui.roles.RoleEditScreen
 import com.ruxi.app.ui.roles.RoleListScreen

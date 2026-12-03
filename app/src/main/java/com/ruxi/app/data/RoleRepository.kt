@@ -2,7 +2,8 @@ package com.ruxi.app.data
 
 import com.ruxi.core.database.dao.RoleCardDao
 import com.ruxi.core.database.entity.RoleCardEntity
-import kotlinx.coroutines.flow.Flowimport java.util.UUID
+import kotlinx.coroutines.flow.Flow
+import java.util.UUID
 
 class RoleRepository(private val dao: RoleCardDao) {
 
