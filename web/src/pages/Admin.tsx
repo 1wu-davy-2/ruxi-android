@@ -13,7 +13,7 @@ import {
 import { Alert } from '../components/Alert'
 import { Modal } from '../components/Modal'
 import { EmptyBlock, ErrorBlock, LoadingBlock } from '../components/States'
-import { STATUS_LABEL, actionLabel, formatDateTime, maskPhone } from '../utils'
+import { STATUS_LABEL, actionLabel, detailText, formatDateTime, maskPhone } from '../utils'
 
 export function AdminPage() {
   const [admin, setAdmin] = useState<Admin | null>(() => getAdminInfo())
@@ -415,7 +415,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
             {audit.map((item) => (
               <li className="audit__item" key={item.id}>
                 <span className="audit__action">{actionLabel(item.action)}</span>
-                <span className="audit__target" title={item.detail ?? undefined}>
+                <span className="audit__target" title={detailText(item.detail)}>
                   {item.targetType}
                   {item.targetId ? <span className="audit__id"> · {item.targetId}</span> : null}
                 </span>
@@ -458,8 +458,8 @@ function BanDialog({
 
   async function handleConfirm() {
     const trimmed = reason.trim()
-    if (trimmed.length < 2) {
-      setError('请填写封禁原因，至少 2 个字符。')
+    if (!trimmed) {
+      setError('请填写封禁原因后再提交。')
       return
     }
     setSubmitting(true)

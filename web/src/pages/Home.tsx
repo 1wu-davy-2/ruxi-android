@@ -76,7 +76,7 @@ export function HomePage() {
       next.username = '用户名需为 2–20 个字符。'
     }
     if (!PHONE_RE.test(form.phone.trim())) next.phone = '请输入 11 位手机号。'
-    if (!/^\d{4,8}$/.test(form.code.trim())) next.code = '请输入收到的验证码。'
+    if (!/^\d{6}$/.test(form.code.trim())) next.code = '请输入 6 位验证码。'
 
     setErrors(next)
     if (Object.keys(next).length > 0) return
@@ -225,8 +225,8 @@ export function HomePage() {
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                placeholder="6 位数字"
-                maxLength={8}
+                placeholder="6 位验证码"
+                maxLength={6}
                 value={form.code}
                 onChange={(event) => update({ code: event.target.value.replace(/\D/g, '') })}
                 aria-invalid={Boolean(errors.code)}

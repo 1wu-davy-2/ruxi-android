@@ -34,7 +34,8 @@ export interface AuditItem {
   action: string
   targetType: string
   targetId: string | null
-  detail: string | null
+  /** 后端存的是结构化 detail，可能是对象、字符串或 null */
+  detail: unknown
   createdAt: string
 }
 

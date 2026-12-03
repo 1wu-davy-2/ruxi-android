@@ -682,6 +682,14 @@ input[type="search"]::-webkit-search-cancel-button {
   font-weight: 500;
 }
 
+/* 倒计时中的发码按钮要看得清，不要整体变灰 */
+.btn--code:disabled {
+  opacity: 1;
+  color: rgba(182, 172, 190, 0.62);
+  border-color: rgba(58, 50, 68, 0.7);
+  background: transparent;
+}
+
 :where(.btn, .navlink, .textlink, .segmented__item, .modal__close):focus-visible {
   outline: 2px solid rgba(231, 163, 172, 0.65);
   outline-offset: 2px;
@@ -1261,6 +1269,21 @@ input[type="search"]::-webkit-search-cancel-button {
     flex: 1;
     width: auto;
     min-width: 0;
+  }
+
+  /* 让 720px 下表格能完整落在卡片里，不依赖横向滚动 */
+  .table {
+    min-width: 640px;
+  }
+
+  .table th,
+  .table td {
+    padding-left: 10px;
+    padding-right: 10px;
+  }
+
+  .table__reason {
+    max-width: 120px;
   }
 
   .modal__card {

@@ -15,12 +15,32 @@ export const STATUS_LABEL: Record<UserStatus, string> = {
 }
 
 export const ACTION_LABEL: Record<string, string> = {
+  USER_BAN: '封禁用户',
+  USER_UNBAN: '解封用户',
   BAN_USER: '封禁用户',
   UNBAN_USER: '解封用户',
   ADMIN_LOGIN: '管理员登录',
   ADMIN_LOGOUT: '管理员登出',
+  ADMIN_PASSWORD_CHANGED: '修改管理员密码',
   USER_REGISTER: '用户注册',
   USER_LOGIN: '用户登录',
+}
+
+/** 审计 detail 可能是对象，压成一行可读文本用于悬浮提示 */
+export function detailText(detail: unknown): string | undefined {
+  if (detail === null || detail === undefined || detail === '') return undefined
+  if (typeof detail === 'string') return detail
+  if (typeof detail === 'number' || typeof detail === 'boolean') return String(detail)
+  if (typeof detail === 'object') {
+    const entries = Object.entries(detail as Record<string, unknown>).filter(
+      ([, value]) => value !== null && value !== undefined && value !== '',
+    )
+    if (entries.length === 0) return undefined
+    return entries
+      .map(([key, value]) => `${key}：${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
+      .join(' · ')
+  }
+  return undefined
 }
 
 export function actionLabel(action: string): string {

@@ -47,7 +47,7 @@ export function LoginPage() {
     setFormError(null)
 
     const next: { identifier?: string; code?: string } = { identifier: validateIdentifier() }
-    if (!/^\d{4,8}$/.test(code.trim())) next.code = '请输入收到的验证码。'
+    if (!/^\d{6}$/.test(code.trim())) next.code = '请输入 6 位验证码。'
     setErrors(next)
     if (next.identifier || next.code) return
 
@@ -124,8 +124,8 @@ export function LoginPage() {
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
-                placeholder="6 位数字"
-                maxLength={8}
+                placeholder="6 位验证码"
+                maxLength={6}
                 value={code}
                 onChange={(event) => {
                   setCode(event.target.value.replace(/\D/g, ''))
