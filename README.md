@@ -15,6 +15,27 @@
 - OkHttp 4.12 + kotlinx.serialization
 - AndroidKeyStore + DataStore（API Key 加密存储）
 
+## 云端数据库（MariaDB 11.4）
+
+已建库：`ruxi`（utf8mb4 / utf8mb4_unicode_ci），17 张表、20 个外键。
+
+```bash
+# 1) 准备环境变量（不要把真实口令写进仓库）
+cp server/.env.example server/.env
+# 编辑 server/.env 填入 RUXI_DB_*
+
+# 2) 应用迁移（幂等，带校验和）
+set -a && . server/.env && set +a
+python server/db/migrate.py
+
+# 3) 初始化管理员（口令留空则随机生成并只打印一次）
+python server/db/seed_admin.py
+```
+
+表结构：`users` / `devices` / `refresh_tokens` / `verification_codes` / `admins` / `admin_refresh_tokens` / `admin_audit_logs` / `role_cards` / `scene_cards` / `world_entries` / `conversations` / `messages` / `conversation_summaries` / `memory_facts` / `change_log` / `app_config` / `schema_migrations`。
+
+> 按 N6 决策：消息正文**明文入库**，传输层用 TLS；管理员可审查与封号，操作写入 `admin_audit_logs`。
+
 ## 构建
 
 > 本机没有 Android SDK，构建统一走 GitHub Actions。

@@ -14,3 +14,7 @@ captures/
 .workbuddy/
 
 ci-build.log
+
+.env
+server/.env
+server/*.local.env

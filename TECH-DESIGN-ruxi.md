@@ -715,3 +715,17 @@ git push -u origin main
 2. ~~**CI 首次构建验证**~~：已跑通（run #5，2m38s，产物 `ruxi-debug-apk` 9.86 MB，sha256 `85cebc…`）。过程中修掉三处问题：`setup-android` action 在当前 runner 失败、SSE 的 CRLF 行边界、`:app` 编译类路径缺少 `Json`/OkHttp。版本组合 AGP 8.7.3 / Kotlin 2.0.21 / Compose BOM 2024.12.01 / Gradle 8.9 已验证可用。
 3. **推送**：已用本机 SSH key 推送 `main`（身份 `1wu-davy-2`）。
 4. **失败日志通道**：CI 失败时会把构建日志推到 `ci-log` 分支，便于在无本地 SDK 的情况下定位编译错误；稳定后可移除。
+
+### 16.4 云端库落地结果（2026-12-03 17:5x）
+
+| 项 | 实际值 |
+|---|---|
+| 服务端 | MariaDB **11.4.12** |
+| 库名 | `ruxi`（原默认 `latin1`，已改为 `utf8mb4` / `utf8mb4_unicode_ci`） |
+| 表 | 17 张（16 业务表 + `schema_migrations`） |
+| 外键 | 20 个，全部 InnoDB |
+| 迁移方式 | `server/db/migrate.py`：按 `V<num>__name.sql` 顺序执行，sha256 校验和防漂移 |
+| 管理员 | `admin` / `SUPER_ADMIN` / `must_change_password=1`，PBKDF2-HMAC-SHA256（600k 轮） |
+| 验证 | 中文写入回读正常；事务回滚后无残留；所有表 `utf8mb4` |
+
+**未做**：未创建只读/读写分离的运行时账号（当前 `ruxi` 对 `ruxi.*` 有 ALL PRIVILEGES，含 DROP）。建议后续用 root 建 `ruxi_app`（仅 SELECT/INSERT/UPDATE/DELETE）供服务运行，迁移用高权账号。
