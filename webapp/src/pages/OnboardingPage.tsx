@@ -21,12 +21,13 @@ const STEPS = [
   },
 ]
 
-export function OnboardingPage() {
+export function OnboardingPage({ onDone }: { onDone?: () => void }) {
   const [step, setStep] = useState(0)
   const current = STEPS[step]
 
   function finish() {
     localStorage.setItem('ruxi.react.intro', '1')
+    onDone?.()
     navigate({ name: 'chats' }, { replace: true })
   }
 

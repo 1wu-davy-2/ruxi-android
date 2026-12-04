@@ -1,19 +1,24 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ArrowUp,
+  Bot,
   Check,
+  CheckCircle2,
   Eraser,
   MoreHorizontal,
   Pencil,
   ShieldAlert,
   Square,
   Waves,
+  Wrench,
+  XCircle,
 } from 'lucide-react'
 import { AppBar, Avatar, Dialog, Meter, Page, Sheet } from '../components/ui'
 import { useApp } from '../store/AppStore'
 import { navigate, goBack } from '../lib/router'
 import { messagesFor, put, remove, uid } from '../lib/db'
 import { estimateTokens, streamCompletion, type LlmMessage } from '../lib/llm'
+import { runAgent, type AgentEvent } from '../lib/agent/loop'
 import { consumeQuota } from '../lib/api'
 import { formatTime, percent } from '../lib/format'
 import type { Message, Preset } from '../lib/types'
@@ -42,8 +47,52 @@ function systemPrompt(preset: Preset, userName: string): string {
 
 const KEEP_TAIL = 4
 
+function AgentStep({ event }: { event: AgentEvent }) {
+  if (event.type === 'thought') {
+    return (
+      <div className="agent-step agent-step--thought">
+        <Bot size={13} />
+        <span>{event.text}</span>
+      </div>
+    )
+  }
+
+  if (event.type === 'tool') {
+    return (
+      <div className="agent-step">
+        <Wrench size={14} color="var(--rose)" />
+        <div className="grow">
+          <span className="agent-step__name">{event.name}</span>
+          <span className="agent-step__input mono">
+            {JSON.stringify(event.input).slice(0, 120)}
+          </span>
+        </div>
+      </div>
+    )
+  }
+
+  if (event.type === 'tool_result') {
+    return (
+      <div className={`agent-step agent-step--result${event.ok ? '' : ' agent-step--error'}`}>
+        {event.ok ? (
+          <CheckCircle2 size={14} color="var(--success)" />
+        ) : (
+          <XCircle size={14} color="var(--danger)" />
+        )}
+        <div className="grow">
+          <span className="agent-step__name">{event.name} 返回</span>
+          <span className="agent-step__output clamp-3">{event.output}</span>
+        </div>
+      </div>
+    )
+  }
+
+  return null
+}
+
 export function ChatPage({ id }: { id: string }) {
-  const { chats, presets, settings, session, quota, setQuota, refreshChats, showToast } = useApp()
+  const { chats, presets, settings, session, quota, setQuota, refreshChats, showToast, patchSettings } =
+    useApp()
   const chat = chats.find((item) => item.id === id)
   const preset = presets.find((item) => item.id === chat?.presetId)
 
@@ -60,6 +109,9 @@ export function ChatPage({ id }: { id: string }) {
   const [quotaOpen, setQuotaOpen] = useState(false)
   const [safetyOpen, setSafetyOpen] = useState(false)
   const [summary, setSummary] = useState(chat?.summary ?? '')
+  const [agentEvents, setAgentEvents] = useState<AgentEvent[]>([])
+  const [agentFinalId, setAgentFinalId] = useState<string | null>(null)
+  const [agentRunning, setAgentRunning] = useState(false)
   const abortRef = useRef<AbortController | null>(null)
   const messagesRef = useRef<Message[]>([])
   const bottomRef = useRef<HTMLDivElement>(null)
@@ -171,12 +223,9 @@ export function ChatPage({ id }: { id: string }) {
       role: message.role,
       content: message.content,
     }))
-    const payload: LlmMessage[] = [
-      { role: 'system', content: system },
-      ...(summary ? [{ role: 'system' as const, content: `【此前对话纪要】\n${summary}` }] : []),
-      ...recent,
-      { role: 'user', content: text },
-    ]
+    const agentSystem = summary ? `${system}\n\n【此前对话纪要】\n${summary}` : system
+    setAgentEvents([])
+    setAgentFinalId(null)
 
     const demoReply = `${preset.greeting ? '' : ''}${
       ['那就先这样坐一会儿。', '我在。你慢慢说。', '茶还热着，别急。'][
@@ -186,20 +235,44 @@ export function ChatPage({ id }: { id: string }) {
 
     let buffer = ''
     try {
-      await streamCompletion({
-        baseUrl: settings.llmBase,
-        model: settings.llmModel,
-        apiKey: settings.llmKey,
-        messages: payload,
-        signal: controller.signal,
-        demoReply,
-        onDelta: (piece) => {
-          buffer += piece
-          setStreamText(buffer)
-        },
-      })
+      if (settings.agentEnabled) {
+        setAgentRunning(true)
+        const result = await runAgent({
+          baseUrl: settings.llmBase,
+          model: settings.llmModel,
+          apiKey: settings.llmKey,
+          system: agentSystem,
+          history: recent,
+          input: text,
+          context: { presets, chats, currentChatId: chat.id, summary },
+          signal: controller.signal,
+          demo: session.mode === 'demo' || !settings.llmBase.trim() || !settings.llmModel.trim(),
+          onEvent: (event) => setAgentEvents((current) => [...current, event]),
+        })
+        buffer = result.final
+      } else {
+        const payload: LlmMessage[] = [
+          { role: 'system', content: system },
+          ...(summary ? [{ role: 'system' as const, content: `【此前对话纪要】\n${summary}` }] : []),
+          ...recent,
+          { role: 'user', content: text },
+        ]
+        await streamCompletion({
+          baseUrl: settings.llmBase,
+          model: settings.llmModel,
+          apiKey: settings.llmKey,
+          messages: payload,
+          signal: controller.signal,
+          demoReply,
+          onDelta: (piece) => {
+            buffer += piece
+            setStreamText(buffer)
+          },
+        })
+      }
       if (buffer.trim()) {
-        await append('assistant', buffer.trim())
+        const saved = await append('assistant', buffer.trim())
+        if (settings.agentEnabled) setAgentFinalId(saved.id)
       }
       await persistChat({})
       const nextUsed = contextUsed + estimateTokens(buffer)
@@ -216,6 +289,7 @@ export function ChatPage({ id }: { id: string }) {
       if (buffer.trim()) await append('assistant', buffer.trim())
     } finally {
       setStreaming(false)
+      setAgentRunning(false)
       setStreamText('')
       abortRef.current = null
     }
@@ -340,6 +414,11 @@ export function ChatPage({ id }: { id: string }) {
 
           {messages.map((message, index) => (
             <div key={message.id} style={{ display: 'contents' }}>
+              {message.id === agentFinalId
+                ? agentEvents.map((event, eventIndex) => (
+                    <AgentStep key={`${event.type}-${eventIndex}`} event={event} />
+                  ))
+                : null}
               {index === 0 || formatTime(messages[index - 1].createdAt) !== formatTime(message.createdAt) ? (
                 <div className="meta" style={{ textAlign: 'center', padding: '4px 0' }}>
                   {formatTime(message.createdAt)}
@@ -351,17 +430,28 @@ export function ChatPage({ id }: { id: string }) {
             </div>
           ))}
 
-          {streaming ? (
+          {agentEvents.length > 0 && !agentFinalId
+            ? agentEvents.map((event, index) => (
+                <AgentStep key={`${event.type}-${index}`} event={event} />
+              ))
+            : null}
+
+          {streaming && !streamText ? (
             <div className="bubble bubble--them">
-              {streamText || (
+              <span className="row" style={{ gap: 10 }}>
                 <span className="typing" aria-label="正在输入">
                   <i />
                   <i />
                   <i />
                 </span>
-              )}
+                <span className="meta">
+                  {settings.agentEnabled ? 'Agent 正在调用工具…' : '正在输入…'}
+                </span>
+              </span>
             </div>
           ) : null}
+
+          {streamText ? <div className="bubble bubble--them">{streamText}</div> : null}
 
           {error ? (
             <div className="card" style={{ borderColor: 'var(--danger)' }}>
@@ -373,6 +463,23 @@ export function ChatPage({ id }: { id: string }) {
 
           <div ref={bottomRef} />
         </div>
+      </div>
+
+      <div className="agent-bar">
+        <button
+          type="button"
+          className={`agent-chip${settings.agentEnabled ? ' agent-chip--on' : ''}`}
+          aria-pressed={settings.agentEnabled}
+          onClick={() => patchSettings({ agentEnabled: !settings.agentEnabled })}
+        >
+          <Bot size={15} />
+          Agent
+        </button>
+        <span className="meta">
+          {settings.agentEnabled
+            ? '可调用时间、计算、预设查询、长期记忆'
+            : '普通角色对话，不调用工具'}
+        </span>
       </div>
 
       <div className="composer">

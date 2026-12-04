@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { MessageCircle, UserRound, Users } from 'lucide-react'
 import { useApp } from './store/AppStore'
 import { navigate, useRoute, type Route } from './lib/router'
@@ -91,11 +92,13 @@ function renderPage(route: Route) {
 export default function App() {
   const route = useRoute()
   const { ready, session, toast } = useApp()
+  const [introDone, setIntroDone] = useState(false)
 
   if (!ready) return <Splash />
 
   const isTab = route.name === 'chats' || route.name === 'presets' || route.name === 'me'
   const needsIntro =
+    !introDone &&
     session.mode !== 'guest' &&
     route.name === 'chats' &&
     !localStorage.getItem('ruxi.react.intro')
@@ -104,7 +107,7 @@ export default function App() {
   if (session.mode === 'guest' && route.name !== 'auth') {
     content = <AuthPage mode="login" />
   } else if (needsIntro) {
-    content = <OnboardingPage />
+    content = <OnboardingPage onDone={() => setIntroDone(true)} />
   } else {
     content = renderPage(route)
   }

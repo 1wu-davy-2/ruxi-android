@@ -302,6 +302,25 @@ export function SettingsPage() {
                 <span className="switch__thumb" />
               </button>
             </div>
+
+            <div className="pref-row">
+              <div>
+                <div className="pref-row__label">Agent 模式</div>
+                <div className="pref-row__sub">
+                  允许模型调用本地工具：时间、计算、预设查询、长期记忆；关闭时只做角色对话
+                </div>
+              </div>
+              <button
+                type="button"
+                className="switch"
+                role="switch"
+                aria-checked={draft.agentEnabled}
+                aria-label="Agent 模式"
+                onClick={() => update('agentEnabled', !draft.agentEnabled)}
+              >
+                <span className="switch__thumb" />
+              </button>
+            </div>
           </section>
 
           {error ? (

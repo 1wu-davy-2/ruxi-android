@@ -1,10 +1,10 @@
 import { SEED_PRESETS } from '../data/presets'
-import type { Chat, Message, Preset } from './types'
+import type { Chat, Memory, Message, Preset } from './types'
 
 const DB_NAME = 'ruxi_react'
-const DB_VERSION = 1
+const DB_VERSION = 2
 
-export type StoreName = 'presets' | 'chats' | 'messages'
+export type StoreName = 'presets' | 'chats' | 'messages' | 'memories'
 
 let dbPromise: Promise<IDBDatabase> | null = null
 
@@ -24,6 +24,10 @@ function open(): Promise<IDBDatabase> {
       if (!db.objectStoreNames.contains('messages')) {
         const store = db.createObjectStore('messages', { keyPath: 'id' })
         store.createIndex('chatId_createdAt', ['chatId', 'createdAt'])
+      }
+      if (!db.objectStoreNames.contains('memories')) {
+        const store = db.createObjectStore('memories', { keyPath: 'id' })
+        store.createIndex('createdAt', 'createdAt')
       }
     }
     request.onsuccess = () => resolve(request.result)
@@ -134,4 +138,29 @@ export async function ensureDemoChat(preset: Preset): Promise<Chat> {
   ]
   await Promise.all(opening.map((message) => put('messages', message)))
   return chat
+}
+
+
+export async function saveMemory(content: string): Promise<Memory> {
+  const memory: Memory = { id: uid(), content: content.trim(), createdAt: Date.now() }
+  await put('memories', memory)
+  return memory
+}
+
+export async function listMemories(): Promise<Memory[]> {
+  const memories = await getAll<Memory>('memories')
+  return memories.sort((a, b) => b.createdAt - a.createdAt)
+}
+
+export async function searchMemories(query: string, limit = 5): Promise<Memory[]> {
+  const keyword = query.trim().toLowerCase()
+  const memories = await listMemories()
+  if (!keyword) return memories.slice(0, limit)
+  return memories
+    .filter((memory) => memory.content.toLowerCase().includes(keyword))
+    .slice(0, limit)
+}
+
+export async function deleteMemory(id: string): Promise<void> {
+  await remove('memories', id)
 }

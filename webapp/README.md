@@ -19,6 +19,32 @@ npm run preview    # 预览生产构建
 - **低亮度可读性**：正文对比度 18.8:1，次要文字 13.5:1，三级文字 9.3:1；浅色主题正文 16.3:1。另有「高对比度」「大字号」「浅色主题」三个开关。
 - **动效**：页面入场、底部弹层、开关都用 transform/opacity，支持 `prefers-reduced-motion` 与 App 内「动效」开关。
 
+## Agent 模式
+
+聊天页底部有一个 `Agent` 开关，默认关闭；关闭时就是普通角色对话。打开后，模型可以在回复前调用本地工具：
+
+| 工具 | 作用 |
+|---|---|
+| `current_time` | 当前日期、时间、时区 |
+| `calculate` | 安全四则运算（自写解析器，不 eval） |
+| `search_presets` | 按关键词搜本机角色卡 |
+| `get_preset` | 读取一张卡的完整设定 |
+| `save_memory` | 把用户明确要求记住的事写入长期记忆（IndexedDB） |
+| `search_memory` | 按关键词查长期记忆 |
+| `list_recent_chats` | 列出最近几段对话 |
+
+实现是最小 ReAct 闭环：模型输出 `{"action","action_input"}` 或 `{"final"}` → 本地执行工具 → 把结果作为 OBSERVATION 回写 → 最多 4 步 → 收口。模型不按 JSON 返回时，直接把原文当最终回答，所以纯文本聊天不会被 Agent 模式打断。
+
+上下文压缩仍然生效：压缩后的纪要会作为 system message 注入 Agent 会话。
+
+### 参考的实现（GitHub）
+
+- [eduardk89/ts-agent-starter](https://github.com/eduardk89/ts-agent-starter)：ReAct 循环、`{name, description, parameters, run}` 工具接口、step budget
+- [chen893/mini-agent-typescript](https://github.com/chen893/mini-agent-typescript)：工具结果回写、执行摘要、上下文控制
+- [gkoos/agent-harness-from-scratch](https://github.com/gkoos/agent-harness-from-scratch)：工具校验、超时、可观测事件
+
+只抄了结构和边界，没有引入这些项目的依赖。
+
 ## 设计系统
 
 - 颜色、字号、间距、圆角、动效曲线集中在 `src/styles/tokens.css`

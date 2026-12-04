@@ -45,6 +45,7 @@ export type Settings = {
   contextLimit: number
   compactRatio: number
   autoCompact: boolean
+  agentEnabled: boolean
 }
 
 export type CloudUser = {
@@ -62,6 +63,12 @@ export type Session =
   | { mode: 'guest' }
   | { mode: 'demo' }
   | { mode: 'cloud'; user: CloudUser; token: string }
+
+export type Memory = {
+  id: string
+  content: string
+  createdAt: number
+}
 
 export type ImportChunk = { kind: string; title: string; content: string }
 
@@ -87,4 +94,5 @@ export const DEFAULT_SETTINGS: Settings = {
   contextLimit: 1_000_000,
   compactRatio: 0.5,
   autoCompact: true,
+  agentEnabled: false,
 }
