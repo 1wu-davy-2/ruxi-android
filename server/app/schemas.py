@@ -71,6 +71,8 @@ class ApiKeyUpsert(BaseModel):
     baseUrl: str = Field(min_length=8, max_length=255)
     model: str = Field(min_length=1, max_length=64)
     apiKey: str = Field(min_length=8, max_length=512)
+    contextLength: int | None = Field(default=None, ge=1000, le=2_000_000)
+    active: bool = False
 
 
 class SyncConversation(BaseModel):

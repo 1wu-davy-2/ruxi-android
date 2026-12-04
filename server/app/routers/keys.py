@@ -21,8 +21,10 @@ def public_key(row: UserApiKey) -> dict:
         "provider": row.provider,
         "baseUrl": row.base_url,
         "model": row.model,
+        "contextLength": row.context_length,
         "keyHint": row.key_hint,
         "disabled": bool(row.disabled),
+        "active": bool(row.is_active),
         "updatedAt": row.updated_at.isoformat() + "Z",
     }
 
@@ -37,7 +39,7 @@ def upsert_key(
     if not base_url.startswith(("http://", "https://")):
         raise api_error(400, "BASE_URL_INVALID", "Base URL 必须以 http:// 或 https:// 开头")
 
-    provider = (payload.provider or "openai-compatible").strip().lower()[:32]
+    provider = (payload.provider or "openai-compatible").strip()[:32]
     now = utcnow()
     row = db.scalar(
         select(UserApiKey).where(
@@ -55,9 +57,11 @@ def upsert_key(
             provider=provider,
             base_url=base_url,
             model=payload.model.strip(),
+            context_length=payload.contextLength,
             api_key_cipher=cipher,
             key_hint=hint,
             disabled=0,
+            is_active=0,
             created_at=now,
             updated_at=now,
         )
@@ -65,11 +69,44 @@ def upsert_key(
     else:
         row.base_url = base_url
         row.model = payload.model.strip()
+        row.context_length = payload.contextLength
         row.api_key_cipher = cipher
         row.key_hint = hint
         row.disabled = 0
         row.updated_at = now
 
+    db.flush()
+    if payload.active:
+        db.query(UserApiKey).filter(UserApiKey.user_id == user.id).update(
+            {UserApiKey.is_active: 0}
+        )
+        row.is_active = 1
+    elif not db.scalar(
+        select(UserApiKey.id).where(
+            UserApiKey.user_id == user.id, UserApiKey.is_active == 1
+        )
+    ):
+        row.is_active = 1
+
+    db.commit()
+    return {"key": public_key(row)}
+
+
+@router.post("/{key_id}/activate")
+def activate_key(
+    key_id: str,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> dict:
+    row = db.get(UserApiKey, key_id)
+    if row is None or row.user_id != user.id:
+        raise api_error(404, "KEY_NOT_FOUND", "配置不存在")
+    if row.disabled:
+        raise api_error(400, "KEY_DISABLED", "该配置已停用")
+    db.query(UserApiKey).filter(UserApiKey.user_id == user.id).update(
+        {UserApiKey.is_active: 0}
+    )
+    row.is_active = 1
     db.commit()
     return {"key": public_key(row)}
 

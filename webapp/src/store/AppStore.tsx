@@ -8,7 +8,15 @@ import {
   useState,
   type ReactNode,
 } from 'react'
-import { DEFAULT_SETTINGS, type Chat, type Preset, type Session, type Settings } from '../lib/types'
+import {
+  DEFAULT_SETTINGS,
+  type Chat,
+  type CloudModelConfig,
+  type OfficialModel,
+  type Preset,
+  type Session,
+  type Settings,
+} from '../lib/types'
 import {
   getAll,
   loadChats,
@@ -30,6 +38,8 @@ type AppValue = {
   patchSettings: (patch: Partial<Settings>) => void
   presets: Preset[]
   chats: Chat[]
+  officialModels: OfficialModel[]
+  modelConfigs: CloudModelConfig[]
   session: Session
   quota: { used: number; total: number; remaining: number; plan: string } | null
   savePreset: (input: Partial<Preset> & { name: string }) => Promise<Preset>
@@ -39,6 +49,18 @@ type AppValue = {
   signInCloud: (identifier: string, password: string) => Promise<void>
   signInDemo: () => Promise<void>
   signOut: () => Promise<void>
+  loadModelCatalog: (base?: string) => Promise<void>
+  saveModelConfig: (payload: {
+    provider: string
+    baseUrl: string
+    model: string
+    apiKey: string
+    contextLength?: number | null
+    active?: boolean
+  }) => Promise<void>
+  removeModelConfig: (id: string) => Promise<void>
+  activateModelConfig: (id: string) => Promise<void>
+  selectOfficialModel: (id: string) => void
   setQuota: (quota: { used: number; total: number; remaining: number; plan: string }) => void
   toast: Toast | null
   showToast: (message: string) => void
@@ -61,6 +83,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(readSettings)
   const [presets, setPresets] = useState<Preset[]>([])
   const [chats, setChats] = useState<Chat[]>([])
+  const [officialModels, setOfficialModels] = useState<OfficialModel[]>([])
+  const [modelConfigs, setModelConfigs] = useState<CloudModelConfig[]>([])
   const [session, setSession] = useState<Session>({ mode: 'guest' })
   const [toast, setToast] = useState<Toast | null>(null)
   const toastTimer = useRef<number | null>(null)
@@ -79,6 +103,81 @@ export function AppProvider({ children }: { children: ReactNode }) {
     })
   }, [])
 
+  const loadModelCatalog = useCallback(
+    async (base?: string) => {
+      const url = (base ?? readSettings().apiBase).replace(/\/+$/, '')
+      try {
+        const [official, configs] = await Promise.all([
+          api.listOfficialModels(url),
+          api.listModelConfigs(url),
+        ])
+        setOfficialModels(official.items)
+        setModelConfigs(configs.items)
+        const stored = readSettings()
+        if (!stored.activeModelId) {
+          const activeConfig = configs.items.find((item) => item.active)
+          const fallback = activeConfig
+            ? activeConfig.id
+            : official.items[0]
+              ? `official:${official.items[0].id}`
+              : ''
+          if (fallback) patchSettings({ activeModelId: fallback })
+        }
+      } catch {
+        // 未登录、离线或服务端未配置官方模型时保持空列表
+      }
+    },
+    [patchSettings],
+  )
+
+  const saveModelConfig = useCallback(
+    async (payload: {
+      provider: string
+      baseUrl: string
+      model: string
+      apiKey: string
+      contextLength?: number | null
+      active?: boolean
+    }) => {
+      const result = await api.upsertModelConfig(settings.apiBase, payload)
+      await loadModelCatalog(settings.apiBase)
+      if (payload.active) patchSettings({ activeModelId: result.key.id })
+    },
+    [settings.apiBase, loadModelCatalog, patchSettings],
+  )
+
+  const removeModelConfig = useCallback(
+    async (id: string) => {
+      await api.deleteModelConfig(settings.apiBase, id)
+      await loadModelCatalog(settings.apiBase)
+      if (readSettings().activeModelId === id) {
+        const remaining = (await api.listModelConfigs(settings.apiBase)).items
+        const next = remaining.find((item) => item.active) ?? remaining[0]
+        const official = (await api.listOfficialModels(settings.apiBase)).items[0]
+        patchSettings({
+          activeModelId: next ? next.id : official ? `official:${official.id}` : '',
+        })
+      }
+    },
+    [settings.apiBase, loadModelCatalog, patchSettings],
+  )
+
+  const activateModelConfig = useCallback(
+    async (id: string) => {
+      await api.activateModelConfig(settings.apiBase, id)
+      await loadModelCatalog(settings.apiBase)
+      patchSettings({ activeModelId: id })
+    },
+    [settings.apiBase, loadModelCatalog, patchSettings],
+  )
+
+  const selectOfficialModel = useCallback(
+    (id: string) => {
+      patchSettings({ activeModelId: `official:${id}` })
+    },
+    [patchSettings],
+  )
+
   useEffect(() => {
     let cancelled = false
     ;(async () => {
@@ -92,7 +191,10 @@ export function AppProvider({ children }: { children: ReactNode }) {
         if (api.hasToken()) {
           try {
             const data = await api.me(base)
-            if (!cancelled) setSession({ mode: 'cloud', user: data.user, token: 'cookie' })
+            if (!cancelled) {
+              setSession({ mode: 'cloud', user: data.user, token: 'cookie' })
+              void loadModelCatalog(base)
+            }
           } catch {
             api.setToken(null)
           }
@@ -200,8 +302,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (identifier: string, password: string) => {
       const data = await api.login(settings.apiBase, identifier, password)
       setSession({ mode: 'cloud', user: data.user, token: data.accessToken })
+      await loadModelCatalog(settings.apiBase)
     },
-    [settings.apiBase],
+    [settings.apiBase, loadModelCatalog],
   )
 
   const signInDemo = useCallback(async () => {
@@ -245,6 +348,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     patchSettings,
     presets,
     chats,
+    officialModels,
+    modelConfigs,
     session,
     quota,
     savePreset,
@@ -254,6 +359,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
     signInCloud,
     signInDemo,
     signOut,
+    loadModelCatalog,
+    saveModelConfig,
+    removeModelConfig,
+    activateModelConfig,
+    selectOfficialModel,
     setQuota,
     toast,
     showToast,

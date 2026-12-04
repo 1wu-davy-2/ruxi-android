@@ -1,11 +1,6 @@
 import { navigate } from '../router'
 
-const LINKS = [
-  { path: '/', label: '注册' },
-  { path: '/login', label: '登录' },
-  { path: '/console', label: '控制台' },
-  { path: '/admin', label: '管理端' },
-]
+const LINKS = [{ path: '/admin', label: '管理端' }]
 
 interface TopBarProps {
   route: string
@@ -22,14 +17,14 @@ export function TopBar({ route }: TopBarProps) {
             event.preventDefault()
             navigate('/')
           }}
-          aria-label="入戏 · 账号中心首页"
+          aria-label="入戏 · 云端管理"
         >
           <span className="brandmark__seal" aria-hidden="true">
             入
           </span>
           <span className="brandmark__text">
             <strong>入戏</strong>
-            <span>账号中心</span>
+            <span>云端管理</span>
           </span>
         </a>
 

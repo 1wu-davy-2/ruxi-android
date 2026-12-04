@@ -1,0 +1,39 @@
+- generic [ref=e3]:
+  - banner [ref=e4]:
+    - generic [ref=e5]:
+      - link "入戏 · 账号中心首页" [ref=e6] [cursor=pointer]:
+        - /url: "#/"
+        - generic [aria-hidden] [ref=e7]: 入
+        - generic [ref=e8]:
+          - strong [ref=e9]: 入戏
+          - generic [ref=e10]: 账号中心
+      - navigation "主导航" [ref=e11]:
+        - link "注册" [ref=e12] [cursor=pointer]:
+          - /url: "#/"
+        - link "登录" [ref=e13] [cursor=pointer]:
+          - /url: "#/login"
+        - link "控制台" [ref=e14] [cursor=pointer]:
+          - /url: "#/console"
+        - link "管理端" [ref=e15] [cursor=pointer]:
+          - /url: "#/admin"
+  - main [ref=e16]:
+    - generic [ref=e17]:
+      - generic [ref=e18]:
+        - paragraph [ref=e19]: 管理端
+        - heading "后台入口" [level=1] [ref=e20]
+        - paragraph [ref=e21]: 只接受管理员账号。普通用户的登录凭证无法访问这里的任何接口。
+      - region "管理员登录" [ref=e22]:
+        - generic [ref=e23]:
+          - heading "管理员登录" [level=2] [ref=e24]
+          - paragraph [ref=e25]: 凭证只保存在本页内存中，刷新后需重新登录。
+        - generic [ref=e26]:
+          - generic [ref=e27]:
+            - generic [ref=e28]: 用户名
+            - textbox "用户名" [ref=e29]
+          - generic [ref=e30]:
+            - generic [ref=e31]: 密码
+            - textbox "密码" [ref=e32]
+          - button "进入管理端" [ref=e33] [cursor=pointer]
+  - contentinfo [ref=e34]:
+    - paragraph [ref=e35]: 入戏 · 云端管理端
+    - paragraph [ref=e36]: 仅管理员可访问 · 会话与密钥按既定方案明文/加密分级存储

@@ -103,7 +103,7 @@ code {
 .shell {
   flex: 1;
   width: 100%;
-  max-width: 1080px;
+  max-width: 1240px;
   margin: 0 auto;
   padding: 0 28px;
 }
@@ -1324,5 +1324,173 @@ input[type="search"]::-webkit-search-cancel-button {
     animation-duration: 0.001ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
+  }
+}
+
+/* ---------------------------- 管理端布局 ---------------------------- */
+
+.admin-shell {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  gap: 22px;
+  width: 100%;
+  max-width: 1240px;
+  margin: 0 auto;
+  padding: 22px 28px 40px;
+  align-items: start;
+}
+
+.admin-side {
+  position: sticky;
+  top: 86px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-height: calc(100dvh - 140px);
+  padding: 18px 14px;
+  border: 1px solid rgba(58, 50, 68, 0.75);
+  border-radius: 20px;
+  background: rgba(21, 18, 27, 0.72);
+}
+
+.admin-side__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px 14px;
+  border-bottom: 1px solid rgba(58, 50, 68, 0.55);
+}
+
+.admin-side__brand span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.admin-side__brand strong {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  letter-spacing: 0.18em;
+  color: var(--text);
+}
+
+.admin-side__brand em {
+  font-style: normal;
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--muted);
+}
+
+.admin-side__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+}
+
+.admin-side__nav button {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 42px;
+  padding: 0 12px;
+  border-radius: 12px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  text-align: left;
+  transition: color 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+}
+
+.admin-side__nav button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.035);
+}
+
+.admin-side__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.65;
+  flex: none;
+}
+
+.admin-side__nav button.is-active {
+  color: var(--text);
+  background: rgba(231, 163, 172, 0.1);
+  border-color: rgba(231, 163, 172, 0.28);
+}
+
+.admin-side__foot {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(58, 50, 68, 0.55);
+}
+
+.admin-side__user {
+  font-size: 13px;
+  color: var(--text);
+}
+
+.admin-side__role {
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: var(--muted);
+  margin-bottom: 6px;
+}
+
+.admin-page {
+  max-width: none;
+  margin: 0;
+  padding: 0;
+}
+
+.admin-page section[id^="admin-"] {
+  display: none;
+}
+
+.admin-page--users #admin-users,
+.admin-page--conversations #admin-conversations,
+.admin-page--keys #admin-keys,
+.admin-page--audit #admin-audit {
+  display: block;
+}
+
+@media (max-width: 860px) {
+  .admin-shell {
+    grid-template-columns: 1fr;
+    padding: 14px;
+  }
+
+  .admin-side {
+    position: static;
+    min-height: 0;
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    padding: 10px;
+    overflow-x: auto;
+  }
+
+  .admin-side__brand,
+  .admin-side__foot {
+    display: none;
+  }
+
+  .admin-side__nav {
+    flex-direction: row;
+    gap: 6px;
+  }
+
+  .admin-side__nav button {
+    width: auto;
+    white-space: nowrap;
+    min-height: 38px;
+    padding: 0 12px;
   }
 }

@@ -35,6 +35,9 @@ class Settings:
     dev_return_code: bool
     cors_origins: str
     auto_migrate: bool
+    official_llm_base: str
+    official_llm_key: str
+    official_models: str
     seed_test_user: bool
     test_user_email: str
     test_user_password: str
@@ -79,6 +82,13 @@ def get_settings() -> Settings:
         dev_return_code=_env("DEV_RETURN_CODE", "false").lower() == "true",
         cors_origins=_env("CORS_ORIGINS"),
         auto_migrate=_env("AUTO_MIGRATE", "true").lower() == "true",
+        official_llm_base=_env("OFFICIAL_LLM_BASE_URL"),
+        official_llm_key=_env("OFFICIAL_LLM_API_KEY"),
+        official_models=_env(
+            "OFFICIAL_MODELS",
+            '[{"id":"deepseek-v4.1-flash","label":"DeepSeek 4.1 Flash",'
+            '"model":"deepseek-flash","contextLength":1000000}]',
+        ),
         seed_test_user=_env("SEED_TEST_USER", "false").lower() == "true",
         test_user_email=_env("TEST_USER_EMAIL", "test@ruxi.app"),
         test_user_password=_env("TEST_USER_PASSWORD", "Ruxi1234"),

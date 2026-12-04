@@ -174,6 +174,15 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
   const [openedMessages, setOpenedMessages] = useState<{ id: string; items: AdminMessage[] } | null>(null)
   const [loadingExtra, setLoadingExtra] = useState(true)
   const [extraError, setExtraError] = useState<string | null>(null)
+  const [active, setActive] = useState<'users' | 'conversations' | 'keys' | 'audit'>('users')
+
+  const tabs = [
+    { id: 'users' as const, label: '用户', title: '用户管理', sub: '检索、封禁与额度调整' },
+    { id: 'conversations' as const, label: '会话', title: '会话记录', sub: '查看用户与角色的对话内容' },
+    { id: 'keys' as const, label: 'API', title: 'API 与模型', sub: '用户上传的中转站密钥' },
+    { id: 'audit' as const, label: '审计', title: '审计日志', sub: '管理动作与登录记录' },
+  ]
+  const current = tabs.find((tab) => tab.id === active) ?? tabs[0]
 
   const isPermissionError = (error: unknown): boolean =>
     error instanceof ApiError && (error.status === 401 || error.status === 403)
@@ -311,30 +320,55 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
   }
 
   return (
-    <div className="page">
-      <header className="page__head">
-        <div>
-          <p className="eyebrow">管理端</p>
-          <h1 className="page__title">用户与审计</h1>
-          <p className="page__sub">
-            当前管理员：{admin.username}
-            <span className="dot-sep" aria-hidden="true">
-              ·
-            </span>
-            角色 {admin.role}
-          </p>
+    <div className="admin-shell">
+      <aside className="admin-side" aria-label="管理菜单">
+        <div className="admin-side__brand">
+          <span className="brandmark__seal" aria-hidden="true">入</span>
+          <span>
+            <strong>入戏</strong>
+            <em>云端管理</em>
+          </span>
         </div>
-        <div className="page__actions">
-          <button type="button" className="btn btn--ghost btn--sm" onClick={onSignOut}>
+
+        <nav className="admin-side__nav">
+          {tabs.map((tab) => {
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                className={active === tab.id ? 'is-active' : undefined}
+                aria-current={active === tab.id ? 'page' : undefined}
+                onClick={() => setActive(tab.id)}
+              >
+                <span className="admin-side__dot" aria-hidden="true" />
+                {tab.label}
+              </button>
+            )
+          })}
+        </nav>
+
+        <div className="admin-side__foot">
+          <span className="admin-side__user">{admin.username}</span>
+          <span className="admin-side__role">{admin.role}</span>
+          <button type="button" className="btn btn--ghost btn--sm btn--block" onClick={onSignOut}>
             退出管理端
           </button>
         </div>
-      </header>
+      </aside>
+
+      <div className={`page admin-page admin-page--${active}`}>
+        <header className="page__head">
+          <div>
+            <p className="eyebrow">管理端</p>
+            <h1 className="page__title">{current.title}</h1>
+            <p className="page__sub">{current.sub}</p>
+          </div>
+        </header>
 
       {notice ? <Alert tone="ok">{notice}</Alert> : null}
       {listError ? <Alert>{listError}</Alert> : null}
 
-      <section className="card" aria-labelledby="users-title">
+      <section className="card" id="admin-users" aria-labelledby="users-title">
         <header className="card__head card__head--row">
           <div>
             <h2 className="card__title card__title--sm" id="users-title">
@@ -483,7 +517,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
         )}
       </section>
 
-      <section className="card" aria-labelledby="audit-title">
+      <section className="card" id="admin-audit" aria-labelledby="audit-title">
         <header className="card__head">
           <h2 className="card__title card__title--sm" id="audit-title">
             最近审计日志
@@ -515,7 +549,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
         )}
       </section>
 
-      <section className="card" aria-labelledby="conv-title">
+      <section className="card" id="admin-conversations" aria-labelledby="conv-title">
         <header className="card__head">
           <h2 className="card__title card__title--sm" id="conv-title">
             会话管理
@@ -569,7 +603,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
         ) : null}
       </section>
 
-      <section className="card" aria-labelledby="keys-title">
+      <section className="card" id="admin-keys" aria-labelledby="keys-title">
         <header className="card__head">
           <h2 className="card__title card__title--sm" id="keys-title">
             API Key 管理
@@ -625,6 +659,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
           onConfirm={handleConfirmQuota}
         />
       ) : null}
+      </div>
     </div>
   )
 }

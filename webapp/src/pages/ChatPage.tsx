@@ -19,7 +19,7 @@ import { navigate, goBack } from '../lib/router'
 import { messagesFor, put, remove, uid } from '../lib/db'
 import { estimateTokens, selectHistory, streamCompletion, type LlmMessage } from '../lib/llm'
 import { runAgent, type AgentEvent } from '../lib/agent/loop'
-import { consumeQuota } from '../lib/api'
+import { consumeQuota, getToken, streamServerChat } from '../lib/api'
 import { formatTime, percent } from '../lib/format'
 import type { Message, Preset } from '../lib/types'
 
@@ -91,8 +91,19 @@ function AgentStep({ event }: { event: AgentEvent }) {
 }
 
 export function ChatPage({ id }: { id: string }) {
-  const { chats, presets, settings, session, quota, setQuota, refreshChats, showToast, patchSettings } =
-    useApp()
+  const {
+    chats,
+    presets,
+    settings,
+    session,
+    quota,
+    setQuota,
+    refreshChats,
+    showToast,
+    patchSettings,
+    officialModels,
+    modelConfigs,
+  } = useApp()
   const chat = chats.find((item) => item.id === id)
   const preset = presets.find((item) => item.id === chat?.presetId)
 
@@ -150,6 +161,29 @@ export function ChatPage({ id }: { id: string }) {
     [preset, userName],
   )
 
+  const target = useMemo(() => {
+    const activeId = settings.activeModelId
+    const official = officialModels.find((item) => `official:${item.id}` === activeId)
+    if (official) {
+      return {
+        official: true,
+        model: official.model,
+        configId: null as string | null,
+        contextLimit: official.contextLength || settings.contextLimit,
+      }
+    }
+    const config = modelConfigs.find((item) => item.id === activeId)
+    if (config) {
+      return {
+        official: false,
+        model: config.model,
+        configId: config.id,
+        contextLimit: config.contextLength || settings.contextLimit,
+      }
+    }
+    return null
+  }, [settings.activeModelId, settings.contextLimit, officialModels, modelConfigs])
+
   const contextUsed = useMemo(() => {
     const history = messages.reduce((sum, message) => sum + estimateTokens(message.content), 0)
     return estimateTokens(system) + estimateTokens(summary) + history + estimateTokens(input)
@@ -193,7 +227,11 @@ export function ChatPage({ id }: { id: string }) {
     }
 
     setError(null)
-    if (session.mode === 'cloud') {
+    if (session.mode === 'cloud' && !target) {
+      setError('先去设置里选择一个模型：官方模型或你自己的配置')
+      return
+    }
+    if (session.mode === 'cloud' && target?.official) {
       try {
         const result = await consumeQuota(settings.apiBase, `chat-${uid()}`, chat.id, 'CHAT')
         setQuota({
@@ -236,15 +274,16 @@ export function ChatPage({ id }: { id: string }) {
       if (settings.agentEnabled) {
         setAgentRunning(true)
         const result = await runAgent({
-          baseUrl: settings.llmBase,
-          model: settings.llmModel,
-          apiKey: settings.llmKey,
+          baseUrl: `${settings.apiBase.replace(/\/+$/, '')}/api/llm`,
+          model: target?.model ?? '',
+          apiKey: getToken() ?? '',
+          configId: target?.configId ?? null,
           system: agentSystem,
           history: recent,
           input: text,
           context: { presets, chats, currentChatId: chat.id, summary },
           signal: controller.signal,
-          demo: session.mode === 'demo' || !settings.llmBase.trim() || !settings.llmModel.trim(),
+          demo: session.mode === 'demo' || !target,
           onEvent: (event) => setAgentEvents((current) => [...current, event]),
         })
         buffer = result.final
@@ -255,18 +294,33 @@ export function ChatPage({ id }: { id: string }) {
           ...recent,
           { role: 'user', content: text },
         ]
-        await streamCompletion({
-          baseUrl: settings.llmBase,
-          model: settings.llmModel,
-          apiKey: settings.llmKey,
-          messages: payload,
-          signal: controller.signal,
-          demoReply,
-          onDelta: (piece) => {
-            buffer += piece
-            setStreamText(buffer)
-          },
-        })
+        if (target && session.mode === 'cloud') {
+          await streamServerChat({
+            apiBase: settings.apiBase,
+            token: getToken(),
+            model: target.model,
+            configId: target.configId,
+            messages: payload,
+            signal: controller.signal,
+            onDelta: (piece) => {
+              buffer += piece
+              setStreamText(buffer)
+            },
+          })
+        } else {
+          await streamCompletion({
+            baseUrl: '',
+            model: '',
+            apiKey: '',
+            messages: payload,
+            signal: controller.signal,
+            demoReply,
+            onDelta: (piece) => {
+              buffer += piece
+              setStreamText(buffer)
+            },
+          })
+        }
       }
       if (buffer.trim()) {
         const saved = await append('assistant', buffer.trim())

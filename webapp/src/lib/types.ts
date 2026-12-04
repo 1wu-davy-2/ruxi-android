@@ -46,6 +46,7 @@ export type Settings = {
   compactRatio: number
   autoCompact: boolean
   agentEnabled: boolean
+  activeModelId: string
 }
 
 export type CloudUser = {
@@ -63,6 +64,24 @@ export type Session =
   | { mode: 'guest' }
   | { mode: 'demo' }
   | { mode: 'cloud'; user: CloudUser; token: string }
+
+export type OfficialModel = {
+  id: string
+  label: string
+  model: string
+  contextLength?: number | null
+  official: true
+}
+
+export type CloudModelConfig = {
+  id: string
+  provider: string
+  baseUrl: string
+  model: string
+  contextLength?: number | null
+  keyHint: string
+  active: boolean
+}
 
 export type Memory = {
   id: string
@@ -104,4 +123,5 @@ export const DEFAULT_SETTINGS: Settings = {
   compactRatio: 0.5,
   autoCompact: true,
   agentEnabled: false,
+  activeModelId: '',
 }

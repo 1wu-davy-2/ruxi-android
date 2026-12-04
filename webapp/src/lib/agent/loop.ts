@@ -22,6 +22,7 @@ type RunOptions = {
   history: LlmMessage[]
   input: string
   context: AgentContext
+  configId?: string | null
   maxSteps?: number
   signal?: AbortSignal
   demo?: boolean
@@ -96,6 +97,7 @@ async function complete(options: {
   baseUrl: string
   model: string
   apiKey: string
+  configId?: string | null
   messages: LlmMessage[]
   signal?: AbortSignal
   temperature?: number
@@ -112,6 +114,7 @@ async function complete(options: {
       body: JSON.stringify({
         model: options.model,
         messages: options.messages,
+        configId: options.configId ?? null,
         stream: false,
         temperature: options.temperature ?? 0.3,
         max_tokens: 1600,
@@ -241,6 +244,7 @@ export async function runAgent(options: RunOptions): Promise<{ final: string; st
       baseUrl: options.baseUrl,
       model: options.model,
       apiKey: options.apiKey,
+      configId: options.configId,
       messages,
       signal: options.signal,
     })
@@ -305,6 +309,7 @@ export async function runAgent(options: RunOptions): Promise<{ final: string; st
     baseUrl: options.baseUrl,
     model: options.model,
     apiKey: options.apiKey,
+    configId: options.configId,
     messages: [
       ...messages,
       {

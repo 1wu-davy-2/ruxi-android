@@ -99,9 +99,11 @@ class UserApiKey(Base):
     provider: Mapped[str] = mapped_column(String(32))
     base_url: Mapped[str] = mapped_column(String(255))
     model: Mapped[str] = mapped_column(String(64))
+    context_length: Mapped[int | None] = mapped_column(Integer, nullable=True)
     api_key_cipher: Mapped[str] = mapped_column(Text)
     key_hint: Mapped[str] = mapped_column(String(32))
     disabled: Mapped[int] = mapped_column(Integer, default=0)
+    is_active: Mapped[int] = mapped_column(Integer, default=0)
     created_at: Mapped[datetime] = mapped_column(DateTime)
     updated_at: Mapped[datetime] = mapped_column(DateTime)
 
