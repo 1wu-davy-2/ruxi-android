@@ -26,8 +26,10 @@
 - React App 与服务端同源部署在 `/app/`，管理端在 `/`（左侧菜单布局）
 - 模型接入：官方模型由服务端 `OFFICIAL_LLM_*` 提供并代理；用户可在 App 里添加自己的中转站配置，加密同步云端，选中自有配置不扣云端次数
 - 扣费在 `/api/llm/chat/completions` 内部完成：官方模型扣 1 次，自有配置不扣；App 不再自行扣费，避免绕过
+- 扣费在 `/api/llm/chat/completions` 内部完成：官方模型扣 1 次，自有配置不扣；App 不再自行扣费，避免绕过
 - React App 与服务端同源部署在 `/app/`，管理端在 `/`（左侧菜单布局）
 - 模型接入：官方模型由服务端 `OFFICIAL_LLM_*` 提供并代理；用户可在 App 里添加自己的中转站配置，加密同步云端，选中自有配置不扣云端次数
+- 扣费在 `/api/llm/chat/completions` 内部完成：官方模型扣 1 次，自有配置不扣；App 不再自行扣费，避免绕过
 - 扣费在 `/api/llm/chat/completions` 内部完成：官方模型扣 1 次，自有配置不扣；App 不再自行扣费，避免绕过
 - 内置测试账号：`test@ruxi.app / Ruxi1234`（由 `.env` 的 `SEED_TEST_USER` 控制，上线前请关闭或改密码）
 - 部署：单容器同时托管 API 与静态页，见 `DEPLOY-web.md`
