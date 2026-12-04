@@ -114,7 +114,7 @@ async function complete(options: {
         messages: options.messages,
         stream: false,
         temperature: options.temperature ?? 0.3,
-        max_tokens: 700,
+        max_tokens: 1600,
       }),
       signal: options.signal,
     })

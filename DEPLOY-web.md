@@ -6,6 +6,24 @@
 
 上传后只需：`cd ruxi && bash start.sh`。
 
+### 两个前端入口
+
+镜像会构建两套前端：
+
+- `/`：原来的 React 管理端（用户、额度、审计）
+- `/app/`：新的 React App（聊天、预设、导入、我的、设置）
+
+两者共用同一个 FastAPI、同一个数据库和同一套登录/额度接口。`/app/` 是 Hash 路由，刷新任意页面都不会 404；PWA 的 manifest 与 Service Worker 也在 `/app/` 下。
+
+### 两个前端入口
+
+镜像会构建两套前端：
+
+- `/`：原来的 React 管理端（用户、额度、审计）
+- `/app/`：新的 React App（聊天、预设、导入、我的、设置）
+
+两者共用同一个 FastAPI、同一个数据库和同一套登录/额度接口。`/app/` 是 Hash 路由，刷新任意页面都不会 404；PWA 的 manifest 与 Service Worker 也在 `/app/` 下。
+
 ### 迁移在应用启动时自动执行（Flyway 风格）
 
 镜像里随包带了 `db/migration/V*.sql`，容器启动时 `app.migrations_runner` 会自动：

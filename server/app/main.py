@@ -111,6 +111,21 @@ def health(db: Session = Depends(get_db)) -> dict:
 
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
+REACT_DIR = STATIC_DIR / "app"
+
+if REACT_DIR.is_dir():
+    react_assets = REACT_DIR / "assets"
+    if react_assets.is_dir():
+        app.mount("/app/assets", StaticFiles(directory=react_assets), name="react-assets")
+
+    @app.get("/app", include_in_schema=False)
+    @app.get("/app/{full_path:path}", include_in_schema=False)
+    async def react_spa(full_path: str = "") -> FileResponse:
+        if full_path:
+            candidate = (REACT_DIR / full_path).resolve()
+            if candidate.is_file() and REACT_DIR.resolve() in candidate.parents:
+                return FileResponse(candidate)
+        return FileResponse(REACT_DIR / "index.html")
 
 if STATIC_DIR.is_dir():
     assets_dir = STATIC_DIR / "assets"

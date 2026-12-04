@@ -23,6 +23,8 @@
 - 邮件：QQ SMTP（465/SSL），验证码 10 分钟有效、5 次尝试上限、60 秒频控
 - 管理端：用户检索、封禁/解封、额度调整、审计日志
 - 迁移：Flyway 风格，应用启动时自动按 `V<n>__*.sql` 执行并校验 sha256（`server/app/migrations_runner.py`），失败则不提供服务
+- React App 与服务端同源部署在 `/app/`，管理端仍在 `/`
+- React App 与服务端同源部署在 `/app/`，管理端仍在 `/`
 - 内置测试账号：`test@ruxi.app / Ruxi1234`（由 `.env` 的 `SEED_TEST_USER` 控制，上线前请关闭或改密码）
 - 部署：单容器同时托管 API 与静态页，见 `DEPLOY-web.md`
 

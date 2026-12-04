@@ -113,7 +113,8 @@ README = """入戏 · 云端 Web 部署包
 
 四、开放端口
   腾讯云安全组放行 TCP 8000，然后访问：
-    http://<服务器公网IP>:8000/
+    管理端   http://<服务器公网IP>:8000/
+    React App http://<服务器公网IP>:8000/app/
 
 五、管理员
   用户名 admin
@@ -162,6 +163,14 @@ def main() -> None:
         ROOT / "web",
         OUT / "web",
         ignore=shutil.ignore_patterns("node_modules", "dist", ".vite", ".gitignore"),
+        dirs_exist_ok=True,
+    )
+    shutil.copytree(
+        ROOT / "webapp",
+        OUT / "webapp",
+        ignore=shutil.ignore_patterns(
+            "node_modules", "dist", ".playwright-cli", "screenshots", "*.log"
+        ),
         dirs_exist_ok=True,
     )
     shutil.copy2(ROOT / "server" / ".env", OUT / ".env")

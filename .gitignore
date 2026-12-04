@@ -22,3 +22,6 @@ server/*.local.env
 server/static/
 
 deploy/
+
+__pycache__/
+*.pyc

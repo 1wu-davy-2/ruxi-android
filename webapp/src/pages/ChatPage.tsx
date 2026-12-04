@@ -17,7 +17,7 @@ import { AppBar, Avatar, Dialog, Meter, Page, Sheet } from '../components/ui'
 import { useApp } from '../store/AppStore'
 import { navigate, goBack } from '../lib/router'
 import { messagesFor, put, remove, uid } from '../lib/db'
-import { estimateTokens, streamCompletion, type LlmMessage } from '../lib/llm'
+import { estimateTokens, selectHistory, streamCompletion, type LlmMessage } from '../lib/llm'
 import { runAgent, type AgentEvent } from '../lib/agent/loop'
 import { consumeQuota } from '../lib/api'
 import { formatTime, percent } from '../lib/format'
@@ -219,10 +219,8 @@ export function ChatPage({ id }: { id: string }) {
     await append('user', text)
     await persistChat({})
 
-    const recent = messages.slice(-14).map((message) => ({
-      role: message.role,
-      content: message.content,
-    }))
+    // 1M 窗口不应该只带 14 条；按 token 预算把能装下的历史都带上。
+    const recent = selectHistory(messages, settings.contextLimit)
     const agentSystem = summary ? `${system}\n\n【此前对话纪要】\n${summary}` : system
     setAgentEvents([])
     setAgentFinalId(null)

@@ -189,6 +189,9 @@ export function ImportPage() {
     setBusy(true)
     setError(null)
     try {
+      if (file.size > 8 * 1024 * 1024) {
+        throw new Error('文件超过 8MB，请先拆分，或从原平台导出更小的文件')
+      }
       const text = await file.text()
       const lower = file.name.toLowerCase()
       let next: ImportReport

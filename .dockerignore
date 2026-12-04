@@ -11,3 +11,7 @@ web/dist
 web/.vite
 server/.env
 .env
+webapp/node_modules
+webapp/dist
+webapp/.playwright-cli
+webapp/screenshots

@@ -10,7 +10,7 @@ import {
   Server,
   SlidersHorizontal,
 } from 'lucide-react'
-import { AppBar, Page, Sheet } from '../components/ui'
+import { AppBar, Dialog, Page, Sheet } from '../components/ui'
 import { useApp } from '../store/AppStore'
 import { goBack, navigate } from '../lib/router'
 import { formatContext, listModels, type RemoteModel } from '../lib/llm'
@@ -36,6 +36,7 @@ export function SettingsPage() {
   const [modelError, setModelError] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [detectedContext, setDetectedContext] = useState<number | undefined>()
+  const [leaveOpen, setLeaveOpen] = useState(false)
 
   function update<K extends keyof Settings>(key: K, value: Settings[K]) {
     setDraft((current) => ({ ...current, [key]: value }))
@@ -101,6 +102,7 @@ export function SettingsPage() {
   }
 
   const ratio = Math.round(draft.compactRatio * 100)
+  const dirty = JSON.stringify(draft) !== JSON.stringify(settings)
   const visibleModels = useMemo(() => {
     const keyword = query.trim().toLowerCase()
     if (!keyword) return models
@@ -109,7 +111,10 @@ export function SettingsPage() {
 
   return (
     <div className="screen">
-      <AppBar title="设置" onBack={() => goBack({ name: 'me' })} />
+      <AppBar
+        title="设置"
+        onBack={() => (dirty ? setLeaveOpen(true) : goBack({ name: 'me' }))}
+      />
 
       <Page>
         <div className="stack stack-4">
@@ -348,6 +353,34 @@ export function SettingsPage() {
           </p>
         </div>
       </Page>
+
+      <Dialog
+        open={leaveOpen}
+        title="放弃未保存的修改？"
+        description="地址、模型或上下文设置有改动，返回后会丢失。"
+        onClose={() => setLeaveOpen(false)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setLeaveOpen(false)}
+            >
+              继续编辑
+            </button>
+            <button
+              type="button"
+              className="btn btn--danger btn--sm"
+              onClick={() => {
+                setLeaveOpen(false)
+                goBack({ name: 'me' })
+              }}
+            >
+              放弃修改
+            </button>
+          </>
+        }
+      />
 
       <Sheet
         open={modelSheet}

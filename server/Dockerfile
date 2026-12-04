@@ -11,6 +11,16 @@ RUN npm config set registry "$NPM_REGISTRY" \
 COPY web/ ./
 RUN npm run build
 
+FROM node:22-alpine AS react
+ARG NPM_REGISTRY=https://registry.npmjs.org
+WORKDIR /react
+COPY webapp/package.json webapp/package-lock.json* ./
+RUN npm config set registry "$NPM_REGISTRY" \
+    && (npm ci --no-audit --no-fund \
+        || npm install --no-audit --no-fund --registry=https://registry.npmjs.org)
+COPY webapp/ ./
+RUN npm run build
+
 FROM python:3.12-slim AS runtime
 ARG PIP_INDEX_URL=https://pypi.org/simple
 # 只有显式给了才追加；默认不挂官方源，避免部分网络下 files.pythonhosted.org 超时
@@ -35,6 +45,7 @@ COPY server/app ./app
 # 迁移 SQL 随镜像发布，应用启动时由 app.migrations_runner 自动执行
 COPY server/db ./db
 COPY --from=web /web/dist ./static
+COPY --from=react /react/dist ./static/app
 
 EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \

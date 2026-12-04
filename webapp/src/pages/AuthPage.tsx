@@ -200,6 +200,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   onChange={(event) => setNickname(event.target.value)}
                   placeholder="你想被怎么称呼"
                   autoComplete="nickname"
+                  maxLength={24}
                 />
               </label>
             ) : null}
@@ -214,6 +215,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   onChange={(event) => setPhone(event.target.value)}
                   placeholder="13800000000"
                   autoComplete="tel"
+                  maxLength={32}
                 />
               </label>
             ) : null}
@@ -229,6 +231,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                     onChange={(event) => setPassword(event.target.value)}
                     placeholder={tab === 'register' ? '8–20 位，含字母和数字' : '输入密码'}
                     autoComplete={tab === 'register' ? 'new-password' : 'current-password'}
+                    maxLength={20}
                     style={{ paddingRight: 52 }}
                   />
                   <button
@@ -254,6 +257,7 @@ export function AuthPage({ mode }: { mode: Mode }) {
                   onChange={(event) => setConfirm(event.target.value)}
                   placeholder="再输入一次"
                   autoComplete="new-password"
+                  maxLength={20}
                 />
               </label>
             ) : null}

@@ -208,3 +208,30 @@ export async function listModels(baseUrl: string, apiKey: string): Promise<Remot
 
   return models.sort((a, b) => a.id.localeCompare(b.id))
 }
+
+/**
+ * 按 token 预算选择历史，而不是固定截最近 N 条。
+ * 1M 窗口的模型应该真的用上长上下文；只有总量超过窗口才丢最早的消息。
+ */
+export function selectHistory(
+  messages: { role: 'user' | 'assistant'; content: string }[],
+  contextLimit: number,
+  keepRecent = 8,
+): LlmMessage[] {
+  const budget = Math.max(4_000, Math.floor(contextLimit * 0.75))
+  const selected: { role: 'user' | 'assistant'; content: string }[] = []
+  let used = 0
+
+  for (let index = messages.length - 1; index >= 0; index -= 1) {
+    const message = messages[index]
+    const cost = estimateTokens(message.content) + 6
+    if (selected.length >= keepRecent && used + cost > budget) break
+    selected.push(message)
+    used += cost
+  }
+
+  return selected.reverse().map((message) => ({
+    role: message.role,
+    content: message.content,
+  }))
+}

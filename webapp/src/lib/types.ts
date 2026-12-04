@@ -81,13 +81,22 @@ export type ImportReport = {
   preset: Omit<Preset, 'id' | 'createdAt' | 'updatedAt'>
 }
 
+function defaultApiBase(): string {
+  if (typeof window === 'undefined') return 'http://101.43.75.72:8000'
+  const { protocol, origin, port } = window.location
+  if (!/^https?:$/.test(protocol)) return 'http://101.43.75.72:8000'
+  // 本地 Vite 开发/预览时连远端；部署到服务器后走同源，避免 HTTPS 混合内容与 CORS。
+  if (port === '5178' || port === '4173') return 'http://101.43.75.72:8000'
+  return origin
+}
+
 export const DEFAULT_SETTINGS: Settings = {
   theme: 'dark',
   contrast: 'normal',
   font: 'normal',
   motion: 'on',
   userName: '',
-  apiBase: 'http://101.43.75.72:8000',
+  apiBase: defaultApiBase(),
   llmBase: '',
   llmModel: '',
   llmKey: '',

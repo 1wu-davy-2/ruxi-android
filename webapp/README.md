@@ -59,6 +59,22 @@ npm run preview    # 预览生产构建
 - 模型对话走 OpenAI 兼容的 `/chat/completions` 流式接口；未配置中转站时使用本地演示回复
 - 设置页「获取模型」调用 `/models`，解析 `id` 与 `context_length / max_model_len / top_provider.context_length / meta.n_ctx_train`；选中带上下文的模型会自动写入窗口上限
 
+## 与服务端一起部署
+
+`server/Dockerfile` 会多阶段构建本目录，并把产物放到镜像的 `static/app`，FastAPI 通过 `/app/` 提供：
+
+- `/`：原管理端
+- `/app/`：本 React App
+- 同源部署后 `apiBase` 默认取 `location.origin`，不会再有 HTTPS 页面请求 HTTP IP 的混合内容问题
+
+## 与服务端一起部署
+
+`server/Dockerfile` 会多阶段构建本目录，并把产物放到镜像的 `static/app`，FastAPI 通过 `/app/` 提供：
+
+- `/`：原管理端
+- `/app/`：本 React App
+- 同源部署后 `apiBase` 默认取 `location.origin`，不会再有 HTTPS 页面请求 HTTP IP 的混合内容问题
+
 ## 安装为 PWA
 
 `public/` 下已带 `manifest.webmanifest`、Service Worker 与 192/512 图标。部署到 HTTPS 后，在手机浏览器里「添加到主屏幕」即可获得独立图标与全屏启动。
