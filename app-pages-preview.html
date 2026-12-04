@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入戏 App 页面预览 · v0.5</title>
+<style>
+:root{
+  --ink:#0B0A0F; --ink2:#17111E; --surface:#15121B; --surface2:#1E1926;
+  --rose:#E7A3AC; --rose-ink:#2B1216; --amber:#E6C283; --text:#F1EBF2;
+  --muted:#B6ACBE; --outline:#3A3244; --danger:#E5737E;
+}
+*{box-sizing:border-box}
+body{margin:0;background:#08070B;color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+header{padding:34px 28px 12px;border-bottom:1px solid #1b1722}
+h1{font-size:24px;font-weight:400;letter-spacing:3px;margin:0}
+header p{color:var(--muted);font-size:13px;margin:8px 0 0}
+.badge{display:inline-block;border:1px solid var(--outline);border-radius:999px;
+  padding:3px 10px;font-size:11px;color:var(--amber);margin-right:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(268px,1fr));
+  gap:30px 24px;padding:30px 26px 60px;align-items:start}
+.item{display:flex;flex-direction:column;align-items:center;gap:12px}
+.item h2{font-size:13px;font-weight:500;color:var(--muted);letter-spacing:1px;margin:0}
+.phone{width:264px;height:548px;border-radius:34px;padding:7px;position:relative;
+  background:linear-gradient(160deg,#3a3244,#15121B 55%,#0B0A0F);
+  box-shadow:0 18px 50px rgba(0,0,0,.55),inset 0 0 0 1px #4a4050}
+.screen{width:100%;height:100%;border-radius:28px;overflow:hidden;position:relative;
+  background:linear-gradient(180deg,var(--ink),var(--ink2),var(--ink));
+  display:flex;flex-direction:column;padding:16px 16px 12px;font-size:11px}
+.status{display:flex;justify-content:space-between;color:var(--muted);font-size:9px;
+  padding:0 6px 10px;letter-spacing:.4px}
+.brand{font-size:28px;font-weight:300;letter-spacing:9px;margin:2px 0 5px}
+.sub{color:var(--muted);font-size:10px;line-height:1.5}
+.grow{flex:1;min-height:0;overflow:hidden}
+.card{background:rgba(21,18,27,.96);border:1px solid #26202f;border-radius:18px;padding:14px}
+.chips{display:flex;gap:8px;margin-bottom:13px}
+.chip{border:1px solid var(--outline);border-radius:11px;padding:5px 15px;color:var(--muted);font-size:11px}
+.chip.on{border-color:rgba(231,163,172,.45);background:rgba(231,163,172,.13);color:var(--rose)}
+.field{border:1px solid var(--outline);border-radius:12px;padding:8px 11px;margin-bottom:9px;
+  background:rgba(11,10,15,.4)}
+.field .lab{color:var(--muted);font-size:9px}
+.field .val{color:var(--text);font-size:11px;margin-top:2px}
+.field .ph{color:#6f6678}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.link{color:var(--rose);font-size:10px}
+.link.right{text-align:right;margin:2px 0 8px}
+.btn{background:var(--rose);color:var(--rose-ink);border-radius:13px;text-align:center;
+  padding:10px;font-size:12px;font-weight:600;margin-top:6px}
+.btn.ghost{background:transparent;border:1px solid var(--outline);color:var(--text)}
+.btn.sm{padding:8px;font-size:11px}
+.btn.danger{background:rgba(229,115,126,.14);border:1px solid rgba(229,115,126,.4);color:var(--danger)}
+.txtbtn{color:var(--rose);text-align:center;font-size:10px;padding:8px 0 2px}
+.foot{color:#6f6678;font-size:9px;line-height:1.5;margin-top:12px}
+.codebtn{border:1px solid var(--outline);border-radius:9px;padding:5px 7px;font-size:9px;color:var(--rose)}
+.note{color:var(--amber);font-size:9px;margin:4px 0}
+.err{color:var(--danger);font-size:9px;margin:4px 0}
+/* dialog */
+.dim{position:absolute;inset:0;background:rgba(0,0,0,.68);display:flex;align-items:center;
+  justify-content:center;padding:18px;z-index:5}
+.dialog{background:#1E1926;border-radius:18px;padding:18px;width:100%}
+.dialog h3{margin:0 0 10px;font-size:15px;font-weight:500}
+.dialog p{color:var(--muted);line-height:1.65;font-size:11px;margin:0 0 16px}
+.dialog .acts{display:flex;justify-content:flex-end;gap:10px;font-size:11px;color:var(--rose)}
+/* bottom nav */
+.nav{display:flex;border-top:1px solid #221c2a;padding:8px 0 2px;justify-content:space-around;
+  background:#121018;border-radius:0 0 27px 27px;margin:0 -16px -12px}
+.nav div{display:flex;flex-direction:column;align-items:center;gap:3px;color:#7d7388;font-size:9px}
+.nav div.on{color:var(--rose)}
+.nav .ic{width:15px;height:15px;border:1.5px solid currentColor;border-radius:4px}
+/* chat */
+.chathead{display:flex;align-items:center;gap:8px;border-bottom:1px solid #221c2a;padding-bottom:10px}
+.avatar{width:30px;height:30px;border-radius:50%;background:rgba(231,163,172,.15);
+  color:var(--rose);display:flex;align-items:center;justify-content:center;font-size:12px}
+.bubble{max-width:82%;border-radius:12px;padding:8px 10px;line-height:1.6;margin:7px 0;font-size:10.5px}
+.bubble.them{background:#1E1926;color:var(--text)}
+.bubble.me{background:rgba(231,163,172,.16);color:var(--text);margin-left:auto}
+.composer{display:flex;align-items:center;gap:7px;border-top:1px solid #221c2a;padding-top:8px}
+.composer .box{flex:1;border:1px solid var(--outline);border-radius:12px;padding:8px;color:#6f6678}
+.composer .send{background:var(--rose);color:var(--rose-ink);border-radius:10px;padding:7px 10px;font-size:10px}
+/* roles */
+.rolegrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.role{background:#15121B;border:1px solid #26202f;border-radius:14px;padding:10px;min-height:86px}
+.role b{font-size:12px;font-weight:500}
+.role span{display:block;color:var(--muted);font-size:9px;line-height:1.5;margin-top:5px}
+.hsec{font-size:14px;letter-spacing:3px;font-weight:300;margin-bottom:5px}
+/* account */
+.info{display:flex;padding:5px 0;font-size:10px;border-bottom:1px solid #211b28}
+.info b{width:62px;color:var(--muted);font-weight:400}
+.quota{display:flex;justify-content:space-between;color:var(--amber);font-size:10px;
+  background:rgba(230,194,131,.08);border-radius:9px;padding:8px;margin-top:8px}
+/* onboarding */
+.big{font-size:52px;color:rgba(231,163,172,.28);font-weight:300;letter-spacing:5px}
+.title{font-size:25px;font-weight:300;letter-spacing:5px;margin:10px 0 12px}
+.body{color:var(--muted);font-size:11.5px;line-height:1.9;text-align:center}
+.dots{display:flex;justify-content:center;gap:6px;margin:16px 0}
+.dot{width:6px;height:6px;border-radius:50%;background:#4a4050}
+.dot.on{width:8px;height:8px;background:var(--rose)}
+.two{display:flex;gap:8px}.two>*{flex:1}
+.note-box{border:1px solid rgba(230,194,131,.3);border-radius:10px;padding:9px;
+  background:rgba(230,194,131,.06);color:var(--amber);font-size:10px;line-height:1.6;margin-bottom:12px}
+</style>
+</head>
+<body>
+<header>
+  <h1>入戏 · App 页面预览</h1>
+  <p><span class="badge">v0.5</span>按实际 Compose 代码还原的界面预览（非真机截图）· 主题色与文案与 App 一致</p>
+</header>
+
+<div class="grid">
+
+<!-- 1 登录 -->
+<div class="item"><h2>01 · 未登录 → 登录</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="brand">入戏</div>
+  <div class="sub">登录云端账号，解锁会话同步与换机恢复</div>
+  <div class="grow" style="padding-top:22px">
+    <div class="card">
+      <div class="chips"><div class="chip on">登录</div><div class="chip">注册</div></div>
+      <div class="field"><div class="lab">邮箱或手机号</div><div class="val ph">you@example.com / 13800000000</div></div>
+      <div class="field"><div class="lab">密码</div><div class="row"><div class="val ph">8–20 位，含字母和数字</div><span class="link">显示</span></div></div>
+      <div class="link right">忘记密码？</div>
+      <div class="btn">登录</div>
+      <div class="txtbtn">用验证码登录</div>
+    </div>
+    <div class="foot">本应用仅面向年满 18 周岁的用户。验证码由云端通过邮件发送。</div>
+  </div>
+</div></div></div>
+
+<!-- 2 成年弹窗 -->
+<div class="item"><h2>02 · 点注册 → 成年确认弹窗</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="brand">入戏</div>
+  <div class="sub">登录云端账号，解锁会话同步与换机恢复</div>
+  <div class="grow"></div>
+  <div class="dim"><div class="dialog">
+    <h3>确认是否已成年？</h3>
+    <p>入戏仅面向年满 18 周岁的用户。<br>确认后才会进入注册流程，未成年无法创建账号。</p>
+    <div class="acts"><span>否，我未满 18 岁</span><span>是，我已成年</span></div>
+  </div></div>
+</div></div></div>
+
+<!-- 3 拒绝 -->
+<div class="item"><h2>03 · 点「否」→ 拒绝页</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="brand">入戏</div>
+  <div class="sub">登录云端账号，解锁会话同步与换机恢复</div>
+  <div class="grow" style="padding-top:24px">
+    <div class="card" style="padding:18px">
+      <div style="font-size:18px;font-weight:400">很抱歉</div>
+      <p class="sub" style="margin:12px 0 18px;line-height:1.9">本应用仅面向年满 18 周岁的用户，无法为你创建账号。</p>
+      <div class="btn">返回登录</div>
+    </div>
+  </div>
+  <div class="foot">不发验证码、不写数据库，只能返回登录。</div>
+</div></div></div>
+
+<!-- 4 注册 -->
+<div class="item"><h2>04 · 点「是」→ 注册表单</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="brand">入戏</div>
+  <div class="grow" style="padding-top:18px">
+    <div class="card">
+      <div class="chips"><div class="chip">登录</div><div class="chip on">注册</div></div>
+      <div class="field"><div class="lab">邮箱</div><div class="val ph">you@example.com</div></div>
+      <div class="row">
+        <div class="field" style="flex:1;margin-bottom:9px"><div class="lab">验证码</div><div class="val ph">6 位数字</div></div>
+        <div class="codebtn">获取验证码</div>
+      </div>
+      <div class="field"><div class="lab">昵称</div><div class="val ph">你想被怎么称呼</div></div>
+      <div class="field"><div class="lab">手机号</div><div class="val ph">13800000000</div></div>
+      <div class="field"><div class="lab">密码</div><div class="row"><div class="val ph">8–20 位，含字母和数字</div><span class="link">显示</span></div></div>
+      <div class="field"><div class="lab">确认密码</div><div class="val ph">8–20 位，含字母和数字</div></div>
+      <div class="btn">注册</div>
+      <div class="txtbtn">已有账号？返回登录</div>
+    </div>
+    <div class="note">注册成功后跳回登录页，邮箱自动带入。</div>
+  </div>
+</div></div></div>
+
+<!-- 5 新手指引 -->
+<div class="item"><h2>05 · 首次登录 → 新手指引</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="row" style="justify-content:flex-end;color:var(--rose)">跳过</div>
+  <div class="grow" style="display:flex;flex-direction:column;justify-content:center;align-items:center">
+    <div class="big">01</div>
+    <div class="title">聊天</div>
+    <div class="body">所有会话都在这里。<br>每次发送会消耗 1 次额度，<br>剩余次数可在「我的」查看。</div>
+  </div>
+  <div class="dots"><div class="dot on"></div><div class="dot"></div><div class="dot"></div></div>
+  <div class="two">
+    <div class="btn ghost sm">下一步</div><div class="btn sm">直接开始</div>
+  </div>
+</div></div></div>
+
+<!-- 6 聊天 -->
+<div class="item"><h2>06 · 底栏「聊天」</h2>
+<div class="phone"><div class="screen" style="padding-bottom:0">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="chathead"><span class="link">‹</span><div class="avatar">沈</div>
+    <div><b style="font-size:12px">沈砚</b><div class="sub" style="font-size:9px">预设 · 旧书店老板</div></div></div>
+  <div class="grow" style="padding:10px 0;overflow:hidden">
+    <div class="bubble them">这么晚才来。</div>
+    <div class="bubble me">路上堵车。</div>
+    <div class="bubble them">书给你留着，茶也还热。</div>
+    <div class="bubble me">今天还剩多少次额度？</div>
+    <div class="bubble them">我这边看不到。你可以在「我的」里查。</div>
+  </div>
+  <div class="composer"><div class="box">说点什么…</div><div class="send">发送</div></div>
+  <div class="nav">
+    <div class="on"><div class="ic"></div>聊天</div>
+    <div><div class="ic"></div>预设</div>
+    <div><div class="ic"></div>我的</div>
+  </div>
+</div></div></div>
+
+<!-- 7 预设 -->
+<div class="item"><h2>07 · 底栏「预设」</h2>
+<div class="phone"><div class="screen" style="padding-bottom:0">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="hsec">预设</div>
+  <div class="sub" style="margin-bottom:12px">点一下就能开始聊天</div>
+  <div class="grow rolegrid">
+    <div class="role"><b>沈砚</b><span>旧书店老板，话少，记得你说过的每句</span></div>
+    <div class="role"><b>陆行舟</b><span>深夜出租车司机，只在雨夜出车</span></div>
+    <div class="role"><b>苏眠</b><span>深夜电台主播，声音比人更近</span></div>
+    <div class="role"><b>顾舟</b><span>文物修复师，习惯先听再判断</span></div>
+    <div class="role"><b>温叙</b><span>私人图书馆管理员，记得每本书的借出日期</span></div>
+    <div class="role"><b>江砚</b><span>便利店夜班店员，凌晨三点还亮着灯</span></div>
+  </div>
+  <div class="nav" style="margin-top:8px">
+    <div><div class="ic"></div>聊天</div>
+    <div class="on"><div class="ic"></div>预设</div>
+    <div><div class="ic"></div>我的</div>
+  </div>
+</div></div></div>
+
+<!-- 8 我的 -->
+<div class="item"><h2>08 · 底栏「我的」+ 额度</h2>
+<div class="phone"><div class="screen" style="padding-bottom:0">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="hsec">我的</div>
+  <div class="sub">账号与设备设置</div>
+  <div class="grow" style="padding-top:16px;overflow:hidden">
+    <div class="card">
+      <div class="row">
+        <div class="avatar" style="width:36px;height:36px">阿</div>
+        <div style="flex:1"><b style="font-size:13px">阿砚</b><div class="sub" style="font-size:9px">云端已登录</div></div>
+      </div>
+      <div style="margin-top:12px">
+        <div class="info"><b>邮箱</b>you@example.com</div>
+        <div class="info"><b>手机号</b>13800000000</div>
+        <div class="info"><b>本机称呼</b>阿砚</div>
+        <div class="info"><b>生日</b>已成年（未记录生日）</div>
+        <div class="info"><b>性别</b>其他</div>
+        <div class="info"><b>会员</b>PRO · 高级</div>
+      </div>
+      <div class="quota"><span>本月额度</span><b>27 / 30 次</b></div>
+    </div>
+    <div class="card" style="margin-top:10px;padding:12px">
+      <div class="btn ghost sm">重新查看新手指引</div>
+      <div class="btn ghost sm">中转站与云端设置</div>
+      <div class="btn ghost sm">退出登录</div>
+    </div>
+  </div>
+  <div class="nav" style="margin-top:8px">
+    <div><div class="ic"></div>聊天</div>
+    <div><div class="ic"></div>预设</div>
+    <div class="on"><div class="ic"></div>我的</div>
+  </div>
+</div></div></div>
+
+<!-- 9 旧账号设密码 -->
+<div class="item"><h2>09 · 旧账号首次设密码</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="brand">入戏</div>
+  <div class="sub">请先设置登录密码，之后即可正常使用</div>
+  <div class="grow" style="padding-top:22px">
+    <div class="card">
+      <div class="note-box">你用验证码登录了旧账号，请先设置密码</div>
+      <div class="field"><div class="lab">新密码</div><div class="row"><div class="val ph">8–20 位，含字母和数字</div><span class="link">显示</span></div></div>
+      <div class="field"><div class="lab">确认新密码</div><div class="val ph">8–20 位，含字母和数字</div></div>
+      <div class="btn">设置密码并继续</div>
+      <div class="txtbtn">退出登录</div>
+    </div>
+  </div>
+</div></div></div>
+
+</div>
+</body>
+</html>
