@@ -24,6 +24,7 @@ class Settings:
     secrets_key: str
     access_ttl_minutes: int
     refresh_ttl_days: int
+    admin_token_ttl_days: int
     email_mode: str
     smtp_host: str
     smtp_port: int
@@ -62,7 +63,8 @@ def get_settings() -> Settings:
         jwt_secret=secret,
         secrets_key=_env("SECRETS_KEY", secret),
         access_ttl_minutes=int(_env("ACCESS_TTL_MINUTES", "15")),
-        refresh_ttl_days=int(_env("REFRESH_TTL_DAYS", "30")),
+        refresh_ttl_days=int(_env("REFRESH_TTL_DAYS", "365")),
+        admin_token_ttl_days=int(_env("ADMIN_TOKEN_TTL_DAYS", "30")),
         email_mode=_env("EMAIL_MODE", "log").lower(),
         smtp_host=_env("SMTP_HOST"),
         smtp_port=int(_env("SMTP_PORT", "465")),

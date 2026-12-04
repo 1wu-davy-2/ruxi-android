@@ -5,8 +5,10 @@ import {
   clearAdminSession,
   describeError,
   getAdminInfo,
+  onAdminSessionExpired,
   setAdminSession,
   type Admin,
+  type Plan,
   type AdminConversation,
   type AdminKey,
   type AdminMessage,
@@ -20,6 +22,8 @@ import { STATUS_LABEL, actionLabel, detailText, formatDateTime, maskPhone } from
 
 export function AdminPage() {
   const [admin, setAdmin] = useState<Admin | null>(() => getAdminInfo())
+
+  useEffect(() => onAdminSessionExpired(() => setAdmin(null)), [])
 
   function handleSignedIn(token: string, info: Admin) {
     setAdminSession(token, info)
@@ -162,6 +166,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
   const [auditError, setAuditError] = useState<string | null>(null)
   const [denied, setDenied] = useState(false)
   const [banTarget, setBanTarget] = useState<AdminUser | null>(null)
+  const [quotaTarget, setQuotaTarget] = useState<AdminUser | null>(null)
   const [acting, setActing] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [conversations, setConversations] = useState<AdminConversation[] | null>(null)
@@ -279,6 +284,15 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
     await Promise.all([loadUsers(appliedQuery), loadAudit()])
   }
 
+  async function handleConfirmQuota(plan: Plan, quotaTotal: number) {
+    if (!quotaTarget) return
+    const target = quotaTarget
+    await api.updateUserQuota(target.id, plan, quotaTotal)
+    setQuotaTarget(null)
+    setNotice(`已更新 ${target.username} 的额度：${plan} / ${quotaTotal} 次。`)
+    await Promise.all([loadUsers(appliedQuery), loadAudit()])
+  }
+
   if (denied) {
     return (
       <div className="solo">
@@ -361,6 +375,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
                   <th scope="col">邮箱</th>
                   <th scope="col">手机</th>
                   <th scope="col">状态</th>
+                  <th scope="col">额度</th>
                   <th scope="col">注册时间</th>
                   <th scope="col" className="table__action-head">
                     操作
@@ -393,8 +408,26 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
                           </span>
                         ) : null}
                       </td>
+                      <td className="table__muted">
+                        <span className="table__name">
+                          {user.plan} · {user.quotaUsed}/{user.quotaTotal}
+                        </span>
+                        {user.quotaRemaining === 0 ? (
+                          <span className="table__reason">次数已用完</span>
+                        ) : null}
+                      </td>
                       <td className="table__muted">{formatDateTime(user.createdAt)}</td>
                       <td className="table__action">
+                        <button
+                          type="button"
+                          className="btn btn--ghost btn--xs"
+                          onClick={() => {
+                            setNotice(null)
+                            setQuotaTarget(user)
+                          }}
+                        >
+                          额度
+                        </button>
                         {banned ? (
                           <button
                             type="button"
@@ -585,7 +618,104 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
           onConfirm={handleConfirmBan}
         />
       ) : null}
+      {quotaTarget ? (
+        <QuotaDialog
+          user={quotaTarget}
+          onClose={() => setQuotaTarget(null)}
+          onConfirm={handleConfirmQuota}
+        />
+      ) : null}
     </div>
+  )
+}
+
+function QuotaDialog({
+  user,
+  onClose,
+  onConfirm,
+}: {
+  user: AdminUser
+  onClose: () => void
+  onConfirm: (plan: Plan, quotaTotal: number) => Promise<void>
+}) {
+  const [plan, setPlan] = useState<Plan>(user.plan)
+  const [quotaTotal, setQuotaTotal] = useState(String(user.quotaTotal))
+  const [error, setError] = useState<string | null>(null)
+  const [submitting, setSubmitting] = useState(false)
+
+  async function handleConfirm() {
+    const total = Number(quotaTotal)
+    if (!Number.isInteger(total) || total < 0 || total > 1_000_000) {
+      setError('请输入 0 到 1000000 之间的整数。')
+      return
+    }
+    setSubmitting(true)
+    setError(null)
+    try {
+      await onConfirm(plan, total)
+    } catch (err) {
+      setError(describeError(err, '额度更新失败，请稍后再试。'))
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  return (
+    <Modal
+      title={`调整 ${user.username} 的额度`}
+      description="额度每月自动重置一次；已用次数会保留到周期结束。"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn--ghost" onClick={onClose} disabled={submitting}>
+            取消
+          </button>
+          <button type="button" className="btn btn--primary" onClick={handleConfirm} disabled={submitting}>
+            {submitting ? '正在保存…' : '保存额度'}
+          </button>
+        </>
+      }
+    >
+      <label className="field__label" htmlFor="quota-plan">
+        会员等级
+      </label>
+      <select
+        id="quota-plan"
+        className="input"
+        value={plan}
+        onChange={(event) => setPlan(event.target.value as Plan)}
+      >
+        <option value="FREE">FREE · 免费</option>
+        <option value="PRO">PRO · 高级</option>
+        <option value="VIP">VIP · 贵宾</option>
+        <option value="ADMIN">ADMIN · 管理</option>
+      </select>
+      <div style={{ height: 12 }} />
+      <label className="field__label" htmlFor="quota-total">
+        每月聊天次数
+      </label>
+      <input
+        id="quota-total"
+        className="input"
+        type="number"
+        min={0}
+        max={1_000_000}
+        step={1}
+        value={quotaTotal}
+        onChange={(event) => {
+          setQuotaTotal(event.target.value)
+          setError(null)
+        }}
+      />
+      <p className="field__meta">
+        当前已用 {user.quotaUsed} 次，剩余 {user.quotaRemaining} 次
+      </p>
+      {error ? (
+        <p className="field__error" role="alert">
+          {error}
+        </p>
+      ) : null}
+    </Modal>
   )
 }
 

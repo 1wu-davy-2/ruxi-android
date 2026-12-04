@@ -13,6 +13,10 @@ data class CloudUser(
     val birthDate: String = "",
     val status: String = "ACTIVE",
     val mustSetPassword: Boolean = false,
+    val plan: String = "FREE",
+    val quotaTotal: Int = 0,
+    val quotaUsed: Int = 0,
+    val quotaRemaining: Int = 0,
     val createdAt: String = ""
 )
 
@@ -53,6 +57,24 @@ data class ResetPasswordRequest(
 @Serializable
 data class SetPasswordRequest(
     val password: String
+)
+
+@Serializable
+data class UsageConsumeRequest(
+    val idempotencyKey: String,
+    val conversationId: String? = null,
+    val kind: String = "CHAT"
+)
+
+@Serializable
+data class UsageResponse(
+    val ok: Boolean = true,
+    val idempotent: Boolean = false,
+    val plan: String = "FREE",
+    val quotaTotal: Int = 0,
+    val quotaUsed: Int = 0,
+    val quotaRemaining: Int = 0,
+    val quotaResetAt: String? = null
 )
 
 @Serializable

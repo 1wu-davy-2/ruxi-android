@@ -27,6 +27,10 @@ class User(Base):
     failed_attempts: Mapped[int] = mapped_column(Integer, default=0)
     locked_until: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     status: Mapped[str] = mapped_column(String(16), default="ACTIVE")
+    plan: Mapped[str] = mapped_column(String(16), default="FREE")
+    quota_total: Mapped[int] = mapped_column(Integer, default=30)
+    quota_used: Mapped[int] = mapped_column(Integer, default=0)
+    quota_reset_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     ban_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     banned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     banned_by: Mapped[str | None] = mapped_column(String(36), nullable=True)
@@ -142,3 +146,15 @@ class ChangeLog(Base):
     entity_id: Mapped[str] = mapped_column(String(36))
     op: Mapped[str] = mapped_column(String(16))
     updated_at: Mapped[datetime] = mapped_column(DateTime)
+
+
+class UsageEvent(Base):
+    __tablename__ = "usage_events"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+    user_id: Mapped[str] = mapped_column(String(36))
+    idempotency_key: Mapped[str] = mapped_column(String(80))
+    kind: Mapped[str] = mapped_column(String(32), default="CHAT")
+    conversation_id: Mapped[str | None] = mapped_column(String(36), nullable=True)
+    amount: Mapped[int] = mapped_column(Integer, default=1)
+    created_at: Mapped[datetime] = mapped_column(DateTime)

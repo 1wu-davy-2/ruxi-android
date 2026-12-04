@@ -56,6 +56,23 @@ def create_access_token(subject: str, token_type: str, extra: dict[str, Any] | N
     return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
 
 
+def create_long_lived_token(
+    subject: str, token_type: str, days: int, extra: dict[str, Any] | None = None
+) -> str:
+    """管理端专用的长期令牌；用户端仍用短期 access + refresh。"""
+    now = datetime.now(timezone.utc)
+    payload: dict[str, Any] = {
+        "sub": subject,
+        "typ": token_type,
+        "iat": int(now.timestamp()),
+        "exp": int((now + timedelta(days=days)).timestamp()),
+        "jti": uuid.uuid4().hex,
+    }
+    if extra:
+        payload.update(extra)
+    return jwt.encode(payload, settings.jwt_secret, algorithm=ALGORITHM)
+
+
 def decode_token(token: str, expected_type: str) -> dict[str, Any]:
     payload = jwt.decode(token, settings.jwt_secret, algorithms=[ALGORITHM])
     if payload.get("typ") != expected_type:

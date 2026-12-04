@@ -127,6 +127,12 @@ fun AccountScreen(
                     InfoRow("本机称呼", profile.nickname)
                     InfoRow("生日", user.birthDate.ifBlank { "已成年（未记录生日）" })
                     InfoRow("性别", genderLabel(if (user.gender.isBlank()) profile.gender else user.gender))
+                    InfoRow("会员", planLabel(user.plan))
+                    InfoRow(
+                        "本月额度",
+                        if (user.quotaTotal > 0) "${user.quotaRemaining}/${user.quotaTotal} 次"
+                        else "未配置"
+                    )
                 }
             }
 
@@ -194,4 +200,11 @@ private fun genderLabel(value: String): String = when (value) {
     "MALE" -> "男"
     "FEMALE" -> "女"
     else -> "其他"
+}
+
+private fun planLabel(value: String): String = when (value) {
+    "PRO" -> "PRO · 高级"
+    "VIP" -> "VIP · 贵宾"
+    "ADMIN" -> "ADMIN · 管理"
+    else -> "FREE · 免费"
 }

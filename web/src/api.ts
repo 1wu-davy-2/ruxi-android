@@ -1,7 +1,7 @@
 /**
  * 与后端约定的唯一出入通道。
  * 约定：同源请求、JSON、错误体 { error: { code, message } }。
- * access token 只保存在模块内存里，不落 localStorage / sessionStorage。
+ * 用户 access token 只保存在模块内存里；管理端 token 按「记住登录」落在 localStorage。
  */
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER'
@@ -19,9 +19,15 @@ export interface User {
   createdAt: string
 }
 
+export type Plan = 'FREE' | 'PRO' | 'VIP' | 'ADMIN'
+
 export interface AdminUser extends User {
   banReason: string | null
   mustSetPassword: boolean
+  plan: Plan
+  quotaTotal: number
+  quotaUsed: number
+  quotaRemaining: number
 }
 
 export interface Admin {
@@ -95,12 +101,47 @@ export class ApiError extends Error {
 }
 
 /* ------------------------------------------------------------------ */
-/* token（仅内存）                                                     */
+/* token：用户仅内存，管理端记住登录                                   */
 /* ------------------------------------------------------------------ */
 
+const ADMIN_TOKEN_KEY = 'ruxi.admin.token'
+const ADMIN_INFO_KEY = 'ruxi.admin.info'
+
+function readAdminToken(): string | null {
+  try {
+    return localStorage.getItem(ADMIN_TOKEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+function readAdminInfo(): Admin | null {
+  try {
+    const raw = localStorage.getItem(ADMIN_INFO_KEY)
+    if (!raw) return null
+    const parsed = JSON.parse(raw) as Admin
+    return parsed && typeof parsed.id === 'string' && typeof parsed.username === 'string'
+      ? parsed
+      : null
+  } catch {
+    return null
+  }
+}
+
 let userToken: string | null = null
-let adminToken: string | null = null
-let adminInfo: Admin | null = null
+let adminToken: string | null = readAdminToken()
+let adminInfo: Admin | null = readAdminInfo()
+
+type AdminExpiredListener = () => void
+let adminExpiredListener: AdminExpiredListener | null = null
+
+/** 管理端 token 过期/失效时通知 UI 回到登录页 */
+export function onAdminSessionExpired(listener: AdminExpiredListener): () => void {
+  adminExpiredListener = listener
+  return () => {
+    if (adminExpiredListener === listener) adminExpiredListener = null
+  }
+}
 
 export function setUserToken(token: string | null): void {
   userToken = token
@@ -117,11 +158,28 @@ export function getAdminInfo(): Admin | null {
 export function setAdminSession(token: string, admin: Admin): void {
   adminToken = token
   adminInfo = admin
+  try {
+    localStorage.setItem(ADMIN_TOKEN_KEY, token)
+    localStorage.setItem(ADMIN_INFO_KEY, JSON.stringify(admin))
+  } catch {
+    // 隐私模式下写不进去：仍能登录，只是刷新后需要重新登录
+  }
 }
 
 export function clearAdminSession(): void {
   adminToken = null
   adminInfo = null
+  try {
+    localStorage.removeItem(ADMIN_TOKEN_KEY)
+    localStorage.removeItem(ADMIN_INFO_KEY)
+  } catch {
+    // 忽略
+  }
+}
+
+function expireAdminSession(): void {
+  clearAdminSession()
+  adminExpiredListener?.()
 }
 
 /* ------------------------------------------------------------------ */
@@ -194,7 +252,12 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
     throw new ApiError(0, 'NETWORK_ERROR', '无法连接服务器，请检查网络后重试。')
   }
 
-  if (!response.ok) throw await toApiError(response)
+  if (!response.ok) {
+    if (response.status === 401 && options.scope === 'admin' && !options.noRetry) {
+      expireAdminSession()
+    }
+    throw await toApiError(response)
+  }
 
   if (response.status === 204) return undefined as T
   const text = await response.text()
@@ -322,6 +385,19 @@ export const api = {
   banUser(id: string, reason: string) {
     return request<{ ok: boolean }>(`/api/admin/users/${encodeURIComponent(id)}/ban`, {
       body: { reason },
+      scope: 'admin',
+    })
+  },
+
+  updateUserQuota(id: string, plan: Plan, quotaTotal: number) {
+    return request<{
+      ok: boolean
+      plan: Plan
+      quotaTotal: number
+      quotaUsed: number
+      quotaRemaining: number
+    }>(`/api/admin/users/${encodeURIComponent(id)}/quota`, {
+      body: { plan, quotaTotal },
       scope: 'admin',
     })
   },

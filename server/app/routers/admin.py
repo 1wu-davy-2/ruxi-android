@@ -11,8 +11,8 @@ from ..db import get_db
 from ..deps import client_ip, get_current_admin
 from ..errors import api_error
 from ..models import Admin, AdminAuditLog, Conversation, Message, RefreshToken, User, UserApiKey
-from ..schemas import AdminLoginRequest, BanRequest
-from ..security import create_access_token, utcnow, verify_password
+from ..schemas import AdminLoginRequest, BanRequest, QuotaUpdateRequest
+from ..security import create_long_lived_token, utcnow, verify_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -49,6 +49,10 @@ def _public_user(user: User) -> dict:
         "birthDate": user.birth_date.isoformat() if user.birth_date else "",
         "status": user.status,
         "mustSetPassword": user.password_hash is None,
+        "plan": user.plan,
+        "quotaTotal": user.quota_total,
+        "quotaUsed": user.quota_used,
+        "quotaRemaining": max(0, user.quota_total - user.quota_used),
         "banReason": user.ban_reason,
         "createdAt": user.created_at.isoformat() + "Z",
     }
@@ -71,7 +75,13 @@ def admin_login(
     _audit(db, admin, "ADMIN_LOGIN", "ADMIN", admin.id, {"username": admin.username}, client_ip(request))
     db.commit()
 
-    token = create_access_token(admin.id, "admin", {"role": admin.role})
+    # 管理端用长期令牌：浏览器记住登录后，30 天内无需重新输入密码。
+    token = create_long_lived_token(
+        admin.id,
+        "admin",
+        settings.admin_token_ttl_days,
+        {"role": admin.role},
+    )
     return {
         "accessToken": token,
         "admin": {
@@ -176,6 +186,45 @@ def unban_user(
     _audit(db, admin, "USER_UNBAN", "USER", user.id, None, client_ip(request))
     db.commit()
     return {"ok": True}
+
+
+@router.post("/users/{user_id}/quota")
+def update_user_quota(
+    user_id: str,
+    payload: QuotaUpdateRequest,
+    request: Request,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    user = db.get(User, user_id)
+    if user is None:
+        raise api_error(404, "USER_NOT_FOUND", "用户不存在")
+
+    old_plan, old_total = user.plan, user.quota_total
+    user.plan = payload.plan
+    user.quota_total = payload.quotaTotal
+    user.updated_at = utcnow()
+
+    _audit(
+        db,
+        admin,
+        "USER_QUOTA_UPDATE",
+        "USER",
+        user.id,
+        {
+            "from": {"plan": old_plan, "quotaTotal": old_total},
+            "to": {"plan": user.plan, "quotaTotal": user.quota_total},
+        },
+        client_ip(request),
+    )
+    db.commit()
+    return {
+        "ok": True,
+        "plan": user.plan,
+        "quotaTotal": user.quota_total,
+        "quotaUsed": user.quota_used,
+        "quotaRemaining": max(0, user.quota_total - user.quota_used),
+    }
 
 
 @router.get("/audit")

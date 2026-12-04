@@ -8,6 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.ruxi.app.data.ChatRepository
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
+import com.ruxi.app.data.cloud.CloudAuthRepository
 import com.ruxi.app.data.cloud.SyncRepository
 import com.ruxi.app.domain.PromptAssembler
 import com.ruxi.app.domain.SafetyGuard
@@ -24,6 +25,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import java.util.UUID
 
 class ChatViewModel(
     private val roleId: String,
@@ -33,7 +35,8 @@ class ChatViewModel(
     private val secretStore: SecretStore,
     private val gateway: LlmGateway,
     private val profileStore: ProfileStore,
-    private val syncRepository: SyncRepository
+    private val syncRepository: SyncRepository,
+    private val cloudAuthRepository: CloudAuthRepository
 ) : ViewModel() {
 
     var role by mutableStateOf<RoleCardEntity?>(null)
@@ -92,6 +95,14 @@ class ChatViewModel(
                     error = "先去设置页填写 API Key"
                     return@launch
                 }
+
+                // 每次 AI 请求先向云端扣 1 次额度；额度不足直接拦截，不调用大模型。
+                // idempotencyKey 保证网络重试时不会重复扣。
+                val usage = cloudAuthRepository.consumeChat(
+                    idempotencyKey = "chat-${UUID.randomUUID()}",
+                    conversationId = convId
+                ).getOrElse { throw it }
+                if (!usage.ok) throw IllegalStateException("额度扣除失败，请稍后重试")
 
                 val localProfile = profileStore.profile.first()
                 val userName = localProfile?.nickname?.takeIf { it.isNotBlank() } ?: "对方"

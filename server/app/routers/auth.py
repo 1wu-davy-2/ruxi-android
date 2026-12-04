@@ -55,6 +55,10 @@ def public_user(user: User) -> dict:
         "birthDate": user.birth_date.isoformat() if user.birth_date else "",
         "status": user.status,
         "mustSetPassword": user.password_hash is None,
+        "plan": user.plan,
+        "quotaTotal": user.quota_total,
+        "quotaUsed": user.quota_used,
+        "quotaRemaining": max(0, user.quota_total - user.quota_used),
         "createdAt": user.created_at.isoformat() + "Z",
     }
 

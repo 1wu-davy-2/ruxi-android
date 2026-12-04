@@ -165,6 +165,33 @@ class CloudAuthRepository(
         session.user
     }
 
+    /** 每次 AI 聊天前扣次数；同一 idempotencyKey 重试不会重复扣。 */
+    suspend fun consumeChat(
+        idempotencyKey: String,
+        conversationId: String?
+    ): Result<UsageResponse> = runCatching {
+        val result = post(
+            path = "/api/usage/consume",
+            payload = json.encodeToString(
+                UsageConsumeRequest(idempotencyKey, conversationId)
+            ),
+            withAuth = true
+        )
+        val usage = json.decodeFromString<UsageResponse>(result.body)
+        val current = _session.value
+        if (current is CloudSession.SignedIn) {
+            _session.value = CloudSession.SignedIn(
+                current.user.copy(
+                    plan = usage.plan,
+                    quotaTotal = usage.quotaTotal,
+                    quotaUsed = usage.quotaUsed,
+                    quotaRemaining = usage.quotaRemaining
+                )
+            )
+        }
+        usage
+    }
+
     suspend fun refresh(): Result<CloudUser> = runCatching {
         val cookie = secretStore.get(KEY_REFRESH) ?: throw CloudException("尚未登录")
         val result = post(
@@ -218,40 +245,51 @@ class CloudAuthRepository(
         cookie: String? = null,
         method: String = "POST"
     ): HttpResult = withContext(Dispatchers.IO) {
-        val base = configStore.baseUrl.first()
-        val url = (base + path).toHttpUrlOrNull() ?: throw CloudException("云端地址无效：$base")
+        var retried = false
+        while (true) {
+            val base = configStore.baseUrl.first()
+            val url = (base + path).toHttpUrlOrNull() ?: throw CloudException("云端地址无效：$base")
 
-        val builder = Request.Builder()
-            .url(url)
-            .header("Accept", "application/json")
-            .method(method, payload?.toRequestBody(JSON) ?: "".toRequestBody(JSON))
+            val builder = Request.Builder()
+                .url(url)
+                .header("Accept", "application/json")
+                .method(method, payload?.toRequestBody(JSON) ?: "".toRequestBody(JSON))
 
-        if (withAuth) {
-            accessToken?.let { builder.header("Authorization", "Bearer $it") }
-        }
-        cookie?.let { builder.header("Cookie", it) }
+            if (withAuth) {
+                accessToken?.let { builder.header("Authorization", "Bearer $it") }
+            }
+            cookie?.let { builder.header("Cookie", it) }
 
-        val result = try {
-            client.newCall(builder.build()).execute().use { response ->
-                HttpResult(
-                    code = response.code,
-                    body = response.body?.string().orEmpty(),
-                    setCookies = response.headers.values("Set-Cookie")
+            val result = try {
+                client.newCall(builder.build()).execute().use { response ->
+                    HttpResult(
+                        code = response.code,
+                        body = response.body?.string().orEmpty(),
+                        setCookies = response.headers.values("Set-Cookie")
+                    )
+                }
+            } catch (e: Exception) {
+                throw CloudException("连不上云端服务：${e.message ?: "网络异常"}")
+            }
+
+            // access token 15 分钟过期：自动 refresh 后重放一次，用户无感。
+            if (result.code == 401 && withAuth && cookie == null && !retried && accessToken != null) {
+                if (refresh().isSuccess) {
+                    retried = true
+                    continue
+                }
+            }
+
+            if (result.code !in 200..299) {
+                val detail = parseError(result.body)
+                throw CloudException(
+                    detail.message.takeIf { it.isNotBlank() } ?: "云端请求失败",
+                    detail.code
                 )
             }
-        } catch (e: Exception) {
-            throw CloudException("连不上云端服务：${e.message ?: "网络异常"}")
+            return@withContext result
         }
-
-        if (result.code !in 200..299) {
-            val detail = parseError(result.body)
-            throw CloudException(
-                detail.message.takeIf { it.isNotBlank() } ?: "云端请求失败",
-                detail.code
-            )
-        }
-        result
-    }
+        throw CloudException("云端请求失败")
 
     private fun parseError(body: String): ErrorDetail =
         runCatching { json.decodeFromString<ErrorBody>(body) }.getOrNull()?.error

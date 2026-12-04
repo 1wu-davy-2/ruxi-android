@@ -6,7 +6,7 @@
 
 上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
 
-### v0.4 必须先执行数据库迁移
+### v0.4 / v0.5 必须先执行数据库迁移
 
 新版服务端会读取 `users.password_hash / failed_attempts / locked_until` 等字段，
 **未执行 V4 迁移就直接启动会导致接口 500**。在服务器上执行（部署包内已含迁移文件；迁移器幂等，V1–V3 已执行的会跳过）：
@@ -18,9 +18,14 @@ python3 server/db/migrate.py
 bash start.sh
 ```
 
-V4 做四件事：给 `users` 加密码哈希与失败锁定字段、允许 `birth_date` 为空（注册改为成年确认）、
-给 `verification_codes.purpose` 增加 `RESET`。旧账号 `password_hash` 为空，用验证码登录后
-App 会强制引导设置密码。
+- V4：给 `users` 加密码哈希与失败锁定字段、允许 `birth_date` 为空（注册改为成年确认）、
+  给 `verification_codes.purpose` 增加 `RESET`。旧账号 `password_hash` 为空，用验证码登录后
+  App 会强制引导设置密码。
+- V5：给 `users` 加会员等级与额度字段，新建 `usage_events` 流水表（幂等扣次数）。
+  同时在 `.env` 中把 `REFRESH_TTL_DAYS` 改为 365（App 长期免登录），并新增
+  `ADMIN_TOKEN_TTL_DAYS=30`（Web 管理端记住登录）。
+
+迁移器会自动判断版本，已执行过的 V1–V4 都会跳过，只执行 V5。
 
 ### 构建在 pip 阶段失败
 

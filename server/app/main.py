@@ -16,7 +16,7 @@ from .db import get_db
 from .deps import get_current_user
 from .errors import api_error
 from .models import User
-from .routers import admin, auth, keys, sync
+from .routers import admin, auth, keys, sync, usage
 from .routers.auth import public_user
 
 logging.basicConfig(
@@ -37,7 +37,7 @@ if settings.cors_origins:
         CORSMiddleware,
         allow_origins=[item.strip() for item in settings.cors_origins.split(",") if item.strip()],
         allow_credentials=True,
-        allow_methods=["GET", "POST", "OPTIONS"],
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"],
         allow_headers=["Authorization", "Content-Type"],
     )
 
@@ -72,6 +72,7 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
 
 app.include_router(auth.router, prefix="/api")
 app.include_router(keys.router, prefix="/api")
+app.include_router(usage.router, prefix="/api")
 app.include_router(sync.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 
