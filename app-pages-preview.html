@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>入戏 App 页面预览 · v0.5</title>
+<title>入戏 App 页面预览 · v0.6</title>
 <style>
 :root{
   --ink:#0B0A0F; --ink2:#17111E; --surface:#15121B; --surface2:#1E1926;
@@ -104,7 +104,7 @@ header p{color:var(--muted);font-size:13px;margin:8px 0 0}
 <body>
 <header>
   <h1>入戏 · App 页面预览</h1>
-  <p><span class="badge">v0.5</span>按实际 Compose 代码还原的界面预览（非真机截图）· 主题色与文案与 App 一致</p>
+  <p><span class="badge">v0.6</span>按实际 Compose 代码还原的界面预览（非真机截图）· 主题色与文案与 App 一致</p>
 </header>
 
 <div class="grid">
@@ -288,6 +288,84 @@ header p{color:var(--muted);font-size:13px;margin:8px 0 0}
       <div class="field"><div class="lab">确认新密码</div><div class="val ph">8–20 位，含字母和数字</div></div>
       <div class="btn">设置密码并继续</div>
       <div class="txtbtn">退出登录</div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- 10 导入转化报告 -->
+<div class="item"><h2>10 · 预设导入转化报告</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="hsec">预设</div>
+  <div class="sub" style="margin-bottom:12px">右上角「+ 导入」</div>
+  <div class="grow" style="padding-top:8px">
+    <div class="card" style="padding:14px">
+      <div style="font-size:13px;font-weight:600">导入预览</div>
+      <div class="sub" style="margin:4px 0 10px;font-size:9px">shenyan_v3.json · SillyTavern V3</div>
+      <div style="font-size:10px;line-height:1.8">
+        <div class="note">完整 5 · 降级 2 · 暂缓 1</div>
+        <div>名称 / 描述 / 性格 / 说话方式 / 开场白</div>
+        <div style="color:var(--amber)">世界书 → 本地可检索片段</div>
+        <div style="color:#E5737E">平台宏 {{random}} 未支持</div>
+      </div>
+      <div class="note-box" style="margin-top:10px">预估 12,400 字符 · 切片 18 段<br>本地零 token 解析</div>
+      <div class="two">
+        <div class="btn ghost sm">取消</div><div class="btn sm">确认导入</div>
+      </div>
+      <div class="txtbtn" style="font-size:9px">☐ 让 AI 做一次字段抽取（消耗 1 次额度）</div>
+    </div>
+  </div>
+</div></div></div>
+
+<!-- 11 上下文用量条 -->
+<div class="item"><h2>11 · 聊天页上下文用量条</h2>
+<div class="phone"><div class="screen" style="padding-bottom:0">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="chathead"><span class="link">‹</span><div class="avatar">沈</div>
+    <div><b style="font-size:12px">沈砚</b><div class="sub" style="font-size:9px">ctx ~52%</div></div>
+    <span class="link" style="margin-left:auto">压缩</span></div>
+  <div class="grow" style="padding:10px 0;overflow:hidden">
+    <div style="font-size:10px;color:var(--amber)">ctx ~52% · 520,000 / 1,000,000 tokens</div>
+    <div style="height:5px;background:#26202f;border-radius:3px;margin:6px 0 4px">
+      <div style="width:52%;height:5px;background:var(--amber);border-radius:3px"></div>
+    </div>
+    <div class="sub" style="font-size:9px">本轮 1,842 tokens · 压缩阈值 50%</div>
+    <div class="bubble them" style="margin-top:14px">这么晚才来。书给你留着，茶也还热。</div>
+    <div class="bubble me">今天聊到哪儿了？</div>
+  </div>
+  <div class="composer"><div class="box">说点什么…</div><div class="send">发送</div></div>
+  <div class="nav">
+    <div class="on"><div class="ic"></div>聊天</div>
+    <div><div class="ic"></div>预设</div>
+    <div><div class="ic"></div>我的</div>
+  </div>
+</div></div></div>
+
+<!-- 12 压缩提醒 -->
+<div class="item"><h2>12 · 是否压缩上下文</h2>
+<div class="phone"><div class="screen">
+  <div class="status"><span>9:41</span><span>●●● ▰</span></div>
+  <div class="hsec">设置</div>
+  <div class="sub">上下文与压缩</div>
+  <div class="grow" style="padding-top:16px">
+    <div class="card">
+      <div style="font-size:12px">上下文窗口（token）</div>
+      <div class="field" style="margin-top:8px"><div class="val">1000000</div></div>
+      <div style="font-size:11px;margin-top:10px;color:var(--amber)">压缩阈值 50%（默认）</div>
+      <div style="height:5px;background:#26202f;border-radius:3px;margin-top:8px">
+        <div style="width:40%;height:5px;background:var(--rose);border-radius:3px"></div>
+      </div>
+      <div class="sub" style="margin-top:12px;font-size:10px">☑ 达到阈值自动压缩（关闭则弹窗询问）</div>
+      <div class="btn ghost sm" style="margin-top:10px">保存</div>
+    </div>
+    <div class="card" style="margin-top:10px;border-color:rgba(230,194,131,.5)">
+      <div style="font-size:12px;color:var(--amber)">是否压缩上下文？</div>
+      <div class="sub" style="margin-top:8px;font-size:10px;line-height:1.7">
+        上下文已达 50%。压缩会把较早对话压成纪要，旧消息仍保留在本机，只是不再发送给模型。
+      </div>
+      <div class="two" style="margin-top:12px">
+        <div class="btn ghost sm">暂不处理</div><div class="btn sm">立即压缩</div>
+      </div>
     </div>
   </div>
 </div></div></div>
