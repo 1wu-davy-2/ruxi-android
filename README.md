@@ -19,7 +19,8 @@
 - 前端：React 18 + TypeScript + Vite（`web/`）
 - 后端：Python 3.12 + FastAPI + SQLAlchemy + MariaDB（`server/app/`）
 - 邮件：QQ SMTP（465/SSL），验证码 10 分钟有效、5 次尝试上限、60 秒频控
-- 管理端：用户检索、封禁/解封、审计日志
+- 管理端：用户检索、封禁/解封、额度调整、审计日志
+- 迁移：Flyway 风格，应用启动时自动按 `V<n>__*.sql` 执行并校验 sha256（`server/app/migrations_runner.py`），失败则不提供服务
 - 部署：单容器同时托管 API 与静态页，见 `DEPLOY-web.md`
 
 本地开发：
@@ -58,7 +59,7 @@ docker compose up -d --build
 cp server/.env.example server/.env
 # 编辑 server/.env 填入 RUXI_DB_*
 
-# 2) 应用迁移（幂等，带校验和）
+# 2) 应用迁移（容器启动时会自动执行；这一步仅用于手动检查/修复）
 set -a && . server/.env && set +a
 python server/db/migrate.py
 

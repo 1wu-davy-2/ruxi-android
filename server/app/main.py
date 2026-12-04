@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import asyncio
 import logging
+from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, HTTPException, Request
@@ -15,6 +17,7 @@ from .config import settings
 from .db import get_db
 from .deps import get_current_user
 from .errors import api_error
+from .migrations_runner import run_migrations
 from .models import User
 from .routers import admin, auth, keys, sync, usage
 from .routers.auth import public_user
@@ -25,11 +28,25 @@ logging.basicConfig(
 )
 logger = logging.getLogger("ruxi.web")
 
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    """启动即迁移：与 Flyway 的 migrate-on-start 一致，迁移失败则不提供服务。"""
+    if settings.auto_migrate:
+        applied = await asyncio.to_thread(run_migrations)
+        if applied:
+            logger.info("数据库迁移已应用：%s", ", ".join(f"V{v}" for v in applied))
+    else:
+        logger.warning("AUTO_MIGRATE=false，跳过数据库迁移")
+    yield
+
+
 app = FastAPI(
     title="入戏 API",
     docs_url=None,
     redoc_url=None,
     openapi_url=None,
+    lifespan=lifespan,
 )
 
 if settings.cors_origins:

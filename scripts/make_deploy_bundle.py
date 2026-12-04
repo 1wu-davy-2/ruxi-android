@@ -51,28 +51,25 @@ echo "[ruxi] 开始构建镜像（首次约 2-5 分钟）…"
 $COMPOSE up -d --build
 
 echo
-echo "[ruxi] 应用数据库迁移（幂等，已执行的版本自动跳过）…"
-CID="$($COMPOSE ps -q web)"
-if [ -z "$CID" ]; then
-  echo "[ruxi] 未找到 web 容器，无法执行迁移" >&2
-  exit 1
-fi
-docker exec "$CID" mkdir -p /app/db/migration
-docker cp server/db/migrate.py "$CID:/app/db/migrate.py"
-docker cp server/db/migration/. "$CID:/app/db/migration/"
-attempt=1
-while [ "$attempt" -le 5 ]; do
-  if docker exec -w /app "$CID" python db/migrate.py; then
-    break
-  fi
-  if [ "$attempt" -eq 5 ]; then
-    echo "[ruxi] 数据库迁移失败：检查 .env 的 RUXI_DB_* 是否可达、账号是否有 ALTER 权限" >&2
+echo "[ruxi] 等待应用启动（启动时会自动执行数据库迁移）…"
+if command -v curl >/dev/null 2>&1; then
+  ready=0
+  for _ in $(seq 1 45); do
+    if curl -fsS http://127.0.0.1:8000/api/health >/dev/null 2>&1; then
+      ready=1
+      break
+    fi
+    sleep 2
+  done
+  if [ "$ready" -ne 1 ]; then
+    echo "[ruxi] 应用未在 90 秒内就绪，最近日志：" >&2
+    $COMPOSE logs --tail=80 web >&2 || true
     exit 1
   fi
-  echo "[ruxi] 迁移失败，3 秒后重试（$attempt/5）…"
-  attempt=$((attempt + 1))
-  sleep 3
-done
+else
+  sleep 10
+fi
+echo "[ruxi] 应用已就绪。迁移记录：docker compose logs web | grep ruxi.migrate"
 
 echo
 $COMPOSE ps
@@ -104,8 +101,10 @@ README = """入戏 · 云端 Web 部署包
   bash start.sh
 
   首次构建约 2-5 分钟。
-  start.sh 会在容器启动后自动执行数据库迁移（幂等，V1-V5 已执行的会跳过），
-  迁移失败会直接退出并提示，不会再出现「容器是新的、库是旧的」导致的 500。
+  应用启动时会自动执行数据库迁移（Flyway 风格：按 V1、V2…顺序执行，
+  成功后写入 schema_migrations 并校验 sha256）。迁移失败时应用不会启动，
+  start.sh 会打印最近日志并退出，不会出现「容器是新的、库是旧的」导致的 500。
+  需要临时关闭自动迁移时，在 .env 里设 AUTO_MIGRATE=false。
 
 三、检查
   docker compose ps
@@ -126,6 +125,8 @@ README = """入戏 · 云端 Web 部署包
   - npm 安装慢：把 .env 的 NPM_REGISTRY 换成 https://registry.npmmirror.com
   - 8000 被占用：改 docker-compose.yml 里 "8000:8000" 左侧端口
   - 数据库连不上：确认 .env 的 RUXI_DB_HOST 可达，且 3306 对本机放行
+  - 启动失败且日志里有 ruxi.migrate：多半是账号没有 CREATE/ALTER 权限，
+    或历史迁移文件被改过（会报 checksum 不一致）。修正后重启，已执行版本会跳过
   - 邮件发不出：QQ 邮箱必须用授权码而非登录密码；看 logs 里的 smtp 报错
   - 重新构建：再次执行 bash start.sh（会复用 Docker 层缓存）
   - 构建结束会自动执行 docker image prune 与 builder prune（缓存保留 2GB）

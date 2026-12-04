@@ -34,6 +34,7 @@ class Settings:
     cookie_secure: bool
     dev_return_code: bool
     cors_origins: str
+    auto_migrate: bool
 
     @property
     def database_url(self) -> str:
@@ -74,6 +75,7 @@ def get_settings() -> Settings:
         cookie_secure=_env("COOKIE_SECURE", "false").lower() == "true",
         dev_return_code=_env("DEV_RETURN_CODE", "false").lower() == "true",
         cors_origins=_env("CORS_ORIGINS"),
+        auto_migrate=_env("AUTO_MIGRATE", "true").lower() == "true",
     )
 
 

@@ -4,30 +4,31 @@
 
 项目下的 `deploy/ruxi/` 是**可直接上传的完整目录**（源码 + Dockerfile + compose + 已填好的 `.env`），并附带 `deploy/ruxi-web-deploy.zip` 单文件包。该目录含真实密钥，已被 `.gitignore` 排除，不会进入仓库。
 
-上传后只需：`cd ruxi && bash start.sh`。新版 `start.sh` 会在容器启动后自动执行数据库迁移（幂等），迁移失败会直接退出，不再出现「容器是新的、库是旧的」导致的 500。详见包内 `README.txt`。
+上传后只需：`cd ruxi && bash start.sh`。
 
-已经用旧版 `start.sh` 启动过的服务器，手动补一次迁移即可（容器内已装 pymysql，无需在宿主机装依赖）：
+### 迁移在应用启动时自动执行（Flyway 风格）
 
-```bash
-cd ruxi
-CID="$(docker compose ps -q web)"
-docker exec "$CID" mkdir -p /app/db/migration
-docker cp server/db/migrate.py "$CID:/app/db/migrate.py"
-docker cp server/db/migration/. "$CID:/app/db/migration/"
-docker exec -w /app "$CID" python db/migrate.py
-```
+镜像里随包带了 `db/migration/V*.sql`，容器启动时 `app.migrations_runner` 会自动：
 
-### v0.4 / v0.5 必须先执行数据库迁移
+- 按 `V<数字>__<描述>.sql` 升序执行；
+- 每个版本成功后把版本号与 sha256 写入 `schema_migrations`；
+- 已执行版本的校验和不一致时**拒绝启动**，禁止悄悄修改历史迁移；
+- 用 MariaDB `GET_LOCK` 串行化，多副本同时启动时只有一个真正执行；
+- 数据库短暂不可用时重试 5 次；最终失败则应用不启动，`start.sh` 打印最近日志后退出。
 
-新版服务端会读取 `users.password_hash / failed_attempts / locked_until` 等字段，
-**未执行 V4 迁移就直接启动会导致接口 500**。在服务器上执行（部署包内已含迁移文件；迁移器幂等，V1–V3 已执行的会跳过）：
+因此**不需要**在宿主机装 Python 依赖，也不需要 `docker cp`。启动日志里能看到 `ruxi.migrate` 的 apply / skip 记录：
 
 ```bash
-cd ruxi
-set -a && . ./.env && set +a
-python3 server/db/migrate.py
-bash start.sh
+docker compose logs web | grep ruxi.migrate
 ```
+
+排障：
+
+- 提示 checksum 不一致 → 某个已执行的 SQL 被改过，请新增迁移文件，不要改历史文件；
+- 提示 Unknown column → 确认镜像确实是新构建的（`docker compose up -d --build`）；
+- 需要临时跳过迁移：`.env` 里设 `AUTO_MIGRATE=false`（仅排障用，关闭后要自行保证库结构）。
+
+### 迁移版本说明
 
 - V4：给 `users` 加密码哈希与失败锁定字段、允许 `birth_date` 为空（注册改为成年确认）、
   给 `verification_codes.purpose` 增加 `RESET`。旧账号 `password_hash` 为空，用验证码登录后
@@ -36,7 +37,7 @@ bash start.sh
   同时在 `.env` 中把 `REFRESH_TTL_DAYS` 改为 365（App 长期免登录），并新增
   `ADMIN_TOKEN_TTL_DAYS=30`（Web 管理端记住登录）。
 
-迁移器会自动判断版本，已执行过的 V1–V4 都会跳过，只执行 V5。
+迁移器按版本号判断，已执行过的版本自动跳过，只执行缺失的部分；应用每次启动都会做这个检查。
 
 ### 构建在 pip 阶段失败
 

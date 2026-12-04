@@ -32,6 +32,8 @@ RUN if [ -n "$PIP_EXTRA_INDEX_URL" ]; then \
             -r requirements.txt; \
     fi
 COPY server/app ./app
+# 迁移 SQL 随镜像发布，应用启动时由 app.migrations_runner 自动执行
+COPY server/db ./db
 COPY --from=web /web/dist ./static
 
 EXPOSE 8000
