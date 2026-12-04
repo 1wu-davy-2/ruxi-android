@@ -275,8 +275,11 @@ class AccountViewModel(
     private fun launchSubmit(block: suspend () -> Result<*>) {
         viewModelScope.launch {
             submitting = true
-            val result = runCatching { block() }.getOrElse { Result.failure(it) }
-            result.onFailure { error = it.message ?: "操作失败" }
+            try {
+                block().onFailure { error = it.message ?: "操作失败" }
+            } catch (t: Throwable) {
+                error = t.message ?: "操作失败"
+            }
             submitting = false
         }
     }
