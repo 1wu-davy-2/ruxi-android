@@ -19,7 +19,7 @@ from .deps import get_current_user
 from .errors import api_error
 from .migrations_runner import run_migrations
 from .models import User
-from .routers import admin, auth, keys, llm, sync, usage
+from .routers import admin, auth, keys, llm, model_prefs, sync, usage
 from .routers.auth import public_user
 from .seed import seed_test_user
 
@@ -94,6 +94,7 @@ async def handle_validation_error(request: Request, exc: RequestValidationError)
 app.include_router(auth.router, prefix="/api")
 app.include_router(keys.router, prefix="/api")
 app.include_router(llm.router, prefix="/api")
+app.include_router(model_prefs.router, prefix="/api")
 app.include_router(usage.router, prefix="/api")
 app.include_router(sync.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")

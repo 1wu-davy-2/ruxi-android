@@ -81,12 +81,14 @@ def upsert_key(
             {UserApiKey.is_active: 0}
         )
         row.is_active = 1
+        user.active_model_id = row.id
     elif not db.scalar(
         select(UserApiKey.id).where(
             UserApiKey.user_id == user.id, UserApiKey.is_active == 1
         )
     ):
         row.is_active = 1
+        user.active_model_id = row.id
 
     db.commit()
     return {"key": public_key(row)}
@@ -107,6 +109,7 @@ def activate_key(
         {UserApiKey.is_active: 0}
     )
     row.is_active = 1
+    user.active_model_id = row.id
     db.commit()
     return {"key": public_key(row)}
 

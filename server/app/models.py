@@ -31,6 +31,7 @@ class User(Base):
     quota_total: Mapped[int] = mapped_column(Integer, default=30)
     quota_used: Mapped[int] = mapped_column(Integer, default=0)
     quota_reset_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    active_model_id: Mapped[str] = mapped_column(String(64), default="")
     ban_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     banned_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     banned_by: Mapped[str | None] = mapped_column(String(36), nullable=True)

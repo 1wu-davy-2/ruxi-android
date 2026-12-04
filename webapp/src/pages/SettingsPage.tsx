@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Check, LogOut, Server, SlidersHorizontal } from 'lucide-react'
 import { AppBar, Dialog, Page } from '../components/ui'
 import { ModelSettings } from './ModelSettings'
@@ -15,10 +15,14 @@ const WINDOWS = [
 ]
 
 export function SettingsPage() {
-  const { settings, patchSettings, session, showToast, signOut } = useApp()
+  const { settings, patchSettings, session, showToast, signOut, loadModelCatalog } = useApp()
   const [draft, setDraft] = useState<Settings>(settings)
   const [error, setError] = useState<string | null>(null)
   const [leaveOpen, setLeaveOpen] = useState(false)
+
+  useEffect(() => {
+    if (session.mode === 'cloud') void loadModelCatalog()
+  }, [session.mode, loadModelCatalog])
 
   const dirty =
     draft.apiBase !== settings.apiBase ||

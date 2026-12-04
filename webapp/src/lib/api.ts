@@ -297,3 +297,15 @@ export async function streamServerChat(payload: StreamPayload): Promise<void> {
     }
   }
 }
+
+
+export async function getModelPreference(baseUrl: string) {
+  return request<{ activeModelId: string }>(baseUrl, '/api/model-preference')
+}
+
+export async function setModelPreference(baseUrl: string, activeModelId: string) {
+  return request<{ activeModelId: string }>(baseUrl, '/api/model-preference', {
+    method: 'PUT',
+    body: { activeModelId },
+  })
+}

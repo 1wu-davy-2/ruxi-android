@@ -107,21 +107,31 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (base?: string) => {
       const url = (base ?? readSettings().apiBase).replace(/\/+$/, '')
       try {
-        const [official, configs] = await Promise.all([
+        const [official, configs, preference] = await Promise.all([
           api.listOfficialModels(url),
           api.listModelConfigs(url),
+          api.getModelPreference(url).catch(() => ({ activeModelId: '' })),
         ])
         setOfficialModels(official.items)
         setModelConfigs(configs.items)
+
+        const preferred = preference.activeModelId || ''
+        const preferredValid = preferred.startsWith('official:')
+          ? official.items.some((item) => `official:${item.id}` === preferred)
+          : configs.items.some((item) => item.id === preferred)
+
+        const fallback =
+          configs.items.find((item) => item.active)?.id ??
+          (official.items[0] ? `official:${official.items[0].id}` : '')
+        const next = preferredValid ? preferred : fallback
         const stored = readSettings()
-        if (!stored.activeModelId) {
-          const activeConfig = configs.items.find((item) => item.active)
-          const fallback = activeConfig
-            ? activeConfig.id
-            : official.items[0]
-              ? `official:${official.items[0].id}`
-              : ''
-          if (fallback) patchSettings({ activeModelId: fallback })
+
+        if (next !== stored.activeModelId) {
+          patchSettings({ activeModelId: next })
+        }
+        if (!preferredValid && next && next !== preferred) {
+          // 本机/云端的旧选择已失效，把回落结果写回云端。
+          void api.setModelPreference(url, next).catch(() => {})
         }
       } catch {
         // 未登录、离线或服务端未配置官方模型时保持空列表
@@ -150,16 +160,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
     async (id: string) => {
       await api.deleteModelConfig(settings.apiBase, id)
       await loadModelCatalog(settings.apiBase)
-      if (readSettings().activeModelId === id) {
-        const remaining = (await api.listModelConfigs(settings.apiBase)).items
-        const next = remaining.find((item) => item.active) ?? remaining[0]
-        const official = (await api.listOfficialModels(settings.apiBase)).items[0]
-        patchSettings({
-          activeModelId: next ? next.id : official ? `official:${official.id}` : '',
-        })
-      }
     },
-    [settings.apiBase, loadModelCatalog, patchSettings],
+    [settings.apiBase, loadModelCatalog],
   )
 
   const activateModelConfig = useCallback(
@@ -173,9 +175,11 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const selectOfficialModel = useCallback(
     (id: string) => {
-      patchSettings({ activeModelId: `official:${id}` })
+      const next = `official:${id}`
+      patchSettings({ activeModelId: next })
+      void api.setModelPreference(settings.apiBase, next).catch(() => {})
     },
-    [patchSettings],
+    [settings.apiBase, patchSettings],
   )
 
   useEffect(() => {

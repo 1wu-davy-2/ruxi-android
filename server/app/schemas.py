@@ -99,3 +99,7 @@ class SyncMessage(BaseModel):
 class SyncPushRequest(BaseModel):
     conversations: list[SyncConversation] = Field(default_factory=list)
     messages: list[SyncMessage] = Field(default_factory=list)
+
+
+class ModelPreferenceUpsert(BaseModel):
+    activeModelId: str = Field(default="", max_length=64)
