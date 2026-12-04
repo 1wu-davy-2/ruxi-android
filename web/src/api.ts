@@ -6,7 +6,7 @@
 
 export type Gender = 'MALE' | 'FEMALE' | 'OTHER'
 export type UserStatus = 'ACTIVE' | 'BANNED'
-export type CodePurpose = 'REGISTER' | 'LOGIN'
+export type CodePurpose = 'REGISTER' | 'LOGIN' | 'RESET'
 
 export interface User {
   id: string
@@ -21,6 +21,7 @@ export interface User {
 
 export interface AdminUser extends User {
   banReason: string | null
+  mustSetPassword: boolean
 }
 
 export interface Admin {

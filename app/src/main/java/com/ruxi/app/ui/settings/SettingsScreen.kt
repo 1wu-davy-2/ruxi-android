@@ -286,7 +286,8 @@ fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
                     Text("本机资料", style = MaterialTheme.typography.titleMedium)
                     Spacer(Modifier.height(10.dp))
                     Text(
-                        text = "${profile.nickname} · ${genderLabel(profile.gender)} · ${profile.birthDate}",
+                        text = "${profile.nickname} · ${genderLabel(profile.gender)} · " +
+                            profile.birthDate.ifBlank { "已成年（未记录生日）" },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -297,7 +298,7 @@ fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
                         color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f)
                     )
                     Spacer(Modifier.height(8.dp))
-                    TextButton(onClick = { showResetDialog = true }) { Text("重新填写资料") }
+                    TextButton(onClick = { showResetDialog = true }) { Text("恢复为账号昵称") }
                 }
             }
 
@@ -316,8 +317,8 @@ fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
     if (showResetDialog) {
         AlertDialog(
             onDismissRequest = { showResetDialog = false },
-            title = { Text("重新填写资料？") },
-            text = { Text("会回到年龄确认页，本地角色与对话不会被删除。") },
+            title = { Text("恢复为账号昵称？") },
+            text = { Text("会用云端账号昵称重建本机资料，本地角色与对话不会被删除。") },
             confirmButton = {
                 TextButton(onClick = {
                     showResetDialog = false

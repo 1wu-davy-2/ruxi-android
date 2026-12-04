@@ -3,27 +3,47 @@ from __future__ import annotations
 from datetime import date
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, model_validator
 
 
 class CodeRequest(BaseModel):
     email: EmailStr
     birthDate: str | None = None
-    purpose: Literal["REGISTER", "LOGIN"]
+    adultConfirmed: bool = False
+    purpose: Literal["REGISTER", "LOGIN", "RESET"]
 
 
 class RegisterRequest(BaseModel):
     username: str = Field(min_length=2, max_length=24)
     phone: str = Field(min_length=6, max_length=32)
     email: EmailStr
-    gender: Literal["MALE", "FEMALE", "OTHER"]
-    birthDate: date
+    gender: Literal["MALE", "FEMALE", "OTHER"] = "OTHER"
+    birthDate: date | None = None
+    adultConfirmed: bool = False
+    password: str = Field(min_length=8, max_length=20)
     code: str = Field(min_length=6, max_length=6)
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(min_length=3, max_length=190)
+    password: str | None = Field(default=None, max_length=128)
+    code: str | None = Field(default=None, min_length=6, max_length=6)
+
+    @model_validator(mode="after")
+    def require_credential(self) -> "LoginRequest":
+        if not self.password and not self.code:
+            raise ValueError("请填写密码或验证码")
+        return self
+
+
+class ResetPasswordRequest(BaseModel):
+    email: EmailStr
     code: str = Field(min_length=6, max_length=6)
+    password: str = Field(min_length=8, max_length=20)
+
+
+class SetPasswordRequest(BaseModel):
+    password: str = Field(min_length=8, max_length=20)
 
 
 class AdminLoginRequest(BaseModel):

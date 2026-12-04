@@ -387,6 +387,11 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
                             {user.banReason}
                           </span>
                         ) : null}
+                        {user.mustSetPassword ? (
+                          <span className="table__reason" title="旧账号，用验证码登录后需设置密码">
+                            未设密码
+                          </span>
+                        ) : null}
                       </td>
                       <td className="table__muted">{formatDateTime(user.createdAt)}</td>
                       <td className="table__action">

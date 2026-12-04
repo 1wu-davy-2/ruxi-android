@@ -12,6 +12,7 @@ data class CloudUser(
     val gender: String = "OTHER",
     val birthDate: String = "",
     val status: String = "ACTIVE",
+    val mustSetPassword: Boolean = false,
     val createdAt: String = ""
 )
 
@@ -19,7 +20,8 @@ data class CloudUser(
 data class CodeRequest(
     val email: String,
     val birthDate: String? = null,
-    val purpose: String
+    val purpose: String,
+    val adultConfirmed: Boolean = false
 )
 
 @Serializable
@@ -27,15 +29,30 @@ data class RegisterRequest(
     val username: String,
     val phone: String,
     val email: String,
-    val gender: String,
-    val birthDate: String,
-    val code: String
+    val password: String,
+    val code: String,
+    val gender: String = "OTHER",
+    val birthDate: String? = null,
+    val adultConfirmed: Boolean = false
 )
 
 @Serializable
 data class LoginRequest(
     val identifier: String,
-    val code: String
+    val password: String? = null,
+    val code: String? = null
+)
+
+@Serializable
+data class ResetPasswordRequest(
+    val email: String,
+    val code: String,
+    val password: String
+)
+
+@Serializable
+data class SetPasswordRequest(
+    val password: String
 )
 
 @Serializable

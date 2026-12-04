@@ -46,8 +46,9 @@ def _public_user(user: User) -> dict:
         "email": user.email,
         "phone": user.phone,
         "gender": user.gender,
-        "birthDate": user.birth_date.isoformat(),
+        "birthDate": user.birth_date.isoformat() if user.birth_date else "",
         "status": user.status,
+        "mustSetPassword": user.password_hash is None,
         "banReason": user.ban_reason,
         "createdAt": user.created_at.isoformat() + "Z",
     }

@@ -22,7 +22,7 @@ sealed interface CloudSession {
     data class SignedIn(val user: CloudUser) : CloudSession
 }
 
-class CloudException(message: String) : Exception(message)
+class CloudException(message: String, val code: String = "") : Exception(message)
 
 private data class HttpResult(
     val code: Int,
@@ -73,28 +73,45 @@ class CloudAuthRepository(
             Unit
         }
 
-    suspend fun sendCode(email: String, birthDate: String?, purpose: String): Result<CodeResponse> =
-        runCatching {
-            val result = post(
-                path = "/api/auth/code",
-                payload = json.encodeToString(CodeRequest(email.trim(), birthDate, purpose)),
-                withAuth = false
-            )
-            json.decodeFromString<CodeResponse>(result.body)
-        }
+    suspend fun sendCode(
+        email: String,
+        birthDate: String?,
+        purpose: String,
+        adultConfirmed: Boolean = false
+    ): Result<CodeResponse> = runCatching {
+        val result = post(
+            path = "/api/auth/code",
+            payload = json.encodeToString(
+                CodeRequest(email.trim(), birthDate, purpose, adultConfirmed)
+            ),
+            withAuth = false
+        )
+        json.decodeFromString<CodeResponse>(result.body)
+    }
 
     suspend fun register(
         username: String,
         phone: String,
         email: String,
-        gender: String,
-        birthDate: String,
-        code: String
+        password: String,
+        code: String,
+        adultConfirmed: Boolean = true,
+        gender: String = "OTHER",
+        birthDate: String? = null
     ): Result<CloudUser> = runCatching {
         val result = post(
             path = "/api/auth/register",
             payload = json.encodeToString(
-                RegisterRequest(username, phone, email.trim(), gender, birthDate, code.trim())
+                RegisterRequest(
+                    username = username.trim(),
+                    phone = phone.trim(),
+                    email = email.trim(),
+                    password = password,
+                    code = code.trim(),
+                    gender = gender,
+                    birthDate = birthDate,
+                    adultConfirmed = adultConfirmed
+                )
             ),
             withAuth = false
         )
@@ -103,11 +120,45 @@ class CloudAuthRepository(
         session.user
     }
 
-    suspend fun login(email: String, code: String): Result<CloudUser> = runCatching {
+    /** 密码登录：邮箱或手机号均可。 */
+    suspend fun loginPassword(identifier: String, password: String): Result<CloudUser> =
+        login(LoginRequest(identifier = identifier.trim(), password = password))
+
+    /** 验证码登录：备用通道，旧账号首次设密码也走这里。 */
+    suspend fun loginCode(identifier: String, code: String): Result<CloudUser> =
+        login(LoginRequest(identifier = identifier.trim(), code = code.trim()))
+
+    private suspend fun login(request: LoginRequest): Result<CloudUser> = runCatching {
         val result = post(
             path = "/api/auth/login",
-            payload = json.encodeToString(LoginRequest(email.trim(), code.trim())),
+            payload = json.encodeToString(request),
             withAuth = false
+        )
+        val session = json.decodeFromString<SessionResponse>(result.body)
+        persist(session, result.setCookies)
+        session.user
+    }
+
+    suspend fun resetPassword(email: String, code: String, password: String): Result<CloudUser> =
+        runCatching {
+            val result = post(
+                path = "/api/auth/reset-password",
+                payload = json.encodeToString(
+                    ResetPasswordRequest(email.trim(), code.trim(), password)
+                ),
+                withAuth = false
+            )
+            val session = json.decodeFromString<SessionResponse>(result.body)
+            persist(session, result.setCookies)
+            session.user
+        }
+
+    /** 旧账号首次设置密码；需要已登录的访问令牌。 */
+    suspend fun setPassword(password: String): Result<CloudUser> = runCatching {
+        val result = post(
+            path = "/api/auth/set-password",
+            payload = json.encodeToString(SetPasswordRequest(password)),
+            withAuth = true
         )
         val session = json.decodeFromString<SessionResponse>(result.body)
         persist(session, result.setCookies)
@@ -193,15 +244,18 @@ class CloudAuthRepository(
         }
 
         if (result.code !in 200..299) {
-            throw CloudException(parseError(result.body))
+            val detail = parseError(result.body)
+            throw CloudException(
+                detail.message.takeIf { it.isNotBlank() } ?: "云端请求失败",
+                detail.code
+            )
         }
         result
     }
 
-    private fun parseError(body: String): String {
-        val parsed = runCatching { json.decodeFromString<ErrorBody>(body) }.getOrNull()
-        return parsed?.error?.message?.takeIf { it.isNotBlank() } ?: "云端请求失败"
-    }
+    private fun parseError(body: String): ErrorDetail =
+        runCatching { json.decodeFromString<ErrorBody>(body) }.getOrNull()?.error
+            ?: ErrorDetail()
 
     private companion object {
         val JSON = "application/json; charset=utf-8".toMediaType()

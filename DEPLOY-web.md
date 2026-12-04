@@ -6,6 +6,22 @@
 
 上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
 
+### v0.4 必须先执行数据库迁移
+
+新版服务端会读取 `users.password_hash / failed_attempts / locked_until` 等字段，
+**未执行 V4 迁移就直接启动会导致接口 500**。在服务器上执行（部署包内已含迁移文件；迁移器幂等，V1–V3 已执行的会跳过）：
+
+```bash
+cd ruxi
+set -a && . ./.env && set +a
+python3 server/db/migrate.py
+bash start.sh
+```
+
+V4 做四件事：给 `users` 加密码哈希与失败锁定字段、允许 `birth_date` 为空（注册改为成年确认）、
+给 `verification_codes.purpose` 增加 `RESET`。旧账号 `password_hash` 为空，用验证码登录后
+App 会强制引导设置密码。
+
 ### 构建在 pip 阶段失败
 
 两种表现，原因不同：

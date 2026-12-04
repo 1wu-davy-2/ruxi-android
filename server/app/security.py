@@ -13,6 +13,7 @@ import jwt
 from .config import settings
 
 ALGORITHM = "HS256"
+PBKDF2_ITERATIONS = 120_000
 
 
 def utcnow() -> datetime:
@@ -60,6 +61,30 @@ def decode_token(token: str, expected_type: str) -> dict[str, Any]:
     if payload.get("typ") != expected_type:
         raise jwt.InvalidTokenError("wrong token type")
     return payload
+
+
+def hash_password(password: str) -> str:
+    """与 verify_password 配套的 pbkdf2_sha256 存储格式。"""
+    salt = secrets.token_bytes(16)
+    derived = hashlib.pbkdf2_hmac(
+        "sha256", password.encode("utf-8"), salt, PBKDF2_ITERATIONS, dklen=32
+    )
+    return "pbkdf2_sha256${}${}${}".format(
+        PBKDF2_ITERATIONS,
+        base64.b64encode(salt).decode("ascii"),
+        base64.b64encode(derived).decode("ascii"),
+    )
+
+
+def password_error(password: str) -> str | None:
+    """返回密码不合法的原因；合法时返回 None。"""
+    if len(password) < 8 or len(password) > 20:
+        return "密码长度需为 8–20 位"
+    if not any(ch.isalpha() for ch in password):
+        return "密码需至少包含 1 个字母"
+    if not any(ch.isdigit() for ch in password):
+        return "密码需至少包含 1 个数字"
+    return None
 
 
 def verify_password(password: str, stored: str) -> bool:
