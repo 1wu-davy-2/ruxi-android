@@ -290,6 +290,7 @@ class CloudAuthRepository(
             return@withContext result
         }
         throw CloudException("云端请求失败")
+    }
 
     private fun parseError(body: String): ErrorDetail =
         runCatching { json.decodeFromString<ErrorBody>(body) }.getOrNull()?.error
