@@ -103,3 +103,7 @@ class SyncPushRequest(BaseModel):
 
 class ModelPreferenceUpsert(BaseModel):
     activeModelId: str = Field(default="", max_length=64)
+
+
+class AdminKeyCreate(ApiKeyUpsert):
+    userId: str = Field(min_length=1, max_length=36)

@@ -46,6 +46,15 @@ export interface AuditItem {
   createdAt: string
 }
 
+export interface AdminKeyInput {
+  userId: string
+  provider: string
+  baseUrl: string
+  model: string
+  apiKey: string
+  contextLength?: number | null
+}
+
 export interface AdminKey {
   id: string
   userId: string
@@ -428,6 +437,14 @@ export const api = {
 
   adminKeys(limit = 100) {
     return request<{ items: AdminKey[] }>(`/api/admin/keys?limit=${limit}`, { scope: 'admin' })
+  },
+
+  createAdminKey(payload: AdminKeyInput) {
+    return request<AdminKey>('/api/admin/keys', {
+      method: 'POST',
+      body: payload,
+      scope: 'admin',
+    })
   },
 
   deleteAdminKey(id: string) {

@@ -11,8 +11,9 @@ from ..db import get_db
 from ..deps import client_ip, get_current_admin
 from ..errors import api_error
 from ..models import Admin, AdminAuditLog, Conversation, Message, RefreshToken, User, UserApiKey
-from ..schemas import AdminLoginRequest, BanRequest, QuotaUpdateRequest
-from ..security import create_long_lived_token, utcnow, verify_password
+from ..crypto import encrypt_secret
+from ..schemas import AdminKeyCreate, AdminLoginRequest, BanRequest, QuotaUpdateRequest
+from ..security import create_long_lived_token, new_id, utcnow, verify_password
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -371,6 +372,86 @@ def list_user_keys(
             }
             for row in rows
         ]
+    }
+
+
+@router.post("/keys")
+def create_user_key(
+    payload: AdminKeyCreate,
+    request: Request,
+    admin: Admin = Depends(get_current_admin),
+    db: Session = Depends(get_db),
+) -> dict:
+    target = db.get(User, payload.userId)
+    if target is None:
+        raise api_error(404, "USER_NOT_FOUND", "用户不存在")
+
+    base_url = payload.baseUrl.strip().rstrip("/")
+    if not base_url.startswith(("http://", "https://")):
+        raise api_error(400, "BASE_URL_INVALID", "Base URL 必须以 http:// 或 https:// 开头")
+
+    provider = payload.provider.strip()[:32] or "openai-compatible"
+    now = utcnow()
+    row = db.scalar(
+        select(UserApiKey).where(
+            UserApiKey.user_id == target.id, UserApiKey.provider == provider
+        )
+    )
+    cipher = encrypt_secret(payload.apiKey.strip())
+    hint = payload.apiKey.strip()[-4:]
+
+    if row is None:
+        row = UserApiKey(
+            id=new_id(),
+            user_id=target.id,
+            provider=provider,
+            base_url=base_url,
+            model=payload.model.strip(),
+            context_length=payload.contextLength,
+            api_key_cipher=cipher,
+            key_hint=hint,
+            disabled=0,
+            is_active=0,
+            created_at=now,
+            updated_at=now,
+        )
+        db.add(row)
+    else:
+        row.base_url = base_url
+        row.model = payload.model.strip()
+        row.context_length = payload.contextLength
+        row.api_key_cipher = cipher
+        row.key_hint = hint
+        row.disabled = 0
+        row.updated_at = now
+
+    db.flush()
+    if not target.active_model_id:
+        row.is_active = 1
+        target.active_model_id = row.id
+
+    _audit(
+        db,
+        admin,
+        "KEY_CREATE",
+        "user_api_key",
+        row.id,
+        {"userId": target.id, "provider": provider, "model": row.model},
+        client_ip(request),
+    )
+    db.commit()
+
+    return {
+        "id": row.id,
+        "userId": row.user_id,
+        "username": target.username,
+        "provider": row.provider,
+        "baseUrl": row.base_url,
+        "model": row.model,
+        "contextLength": row.context_length,
+        "keyHint": row.key_hint,
+        "disabled": bool(row.disabled),
+        "updatedAt": row.updated_at.isoformat() + "Z",
     }
 
 

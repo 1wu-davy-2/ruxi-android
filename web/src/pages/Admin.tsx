@@ -11,6 +11,7 @@ import {
   type Plan,
   type AdminConversation,
   type AdminKey,
+  type AdminKeyInput,
   type AdminMessage,
   type AdminUser,
   type AuditItem,
@@ -175,6 +176,7 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
   const [loadingExtra, setLoadingExtra] = useState(true)
   const [extraError, setExtraError] = useState<string | null>(null)
   const [active, setActive] = useState<'users' | 'conversations' | 'keys' | 'audit'>('users')
+  const [keyCreateOpen, setKeyCreateOpen] = useState(false)
 
   const tabs = [
     { id: 'users' as const, label: '用户', title: '用户管理', sub: '检索、封禁与额度调整' },
@@ -604,11 +606,16 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
       </section>
 
       <section className="card" id="admin-keys" aria-labelledby="keys-title">
-        <header className="card__head">
-          <h2 className="card__title card__title--sm" id="keys-title">
-            API Key 管理
-          </h2>
-          <p className="card__sub">用户可在 App 内自行上传；服务端加密存储，这里只显示尾号。</p>
+        <header className="card__head card__head--row">
+          <div>
+            <h2 className="card__title card__title--sm" id="keys-title">
+              API Key 管理
+            </h2>
+            <p className="card__sub">用户可在 App 内上传，管理员也可以直接为某个用户新增。</p>
+          </div>
+          <button type="button" className="btn btn--primary btn--sm" onClick={() => setKeyCreateOpen(true)}>
+            新增 API Key
+          </button>
         </header>
         {extraError ? <ErrorBlock message={extraError} onRetry={loadExtra} /> : null}
         {keys && keys.length > 0 ? (
@@ -659,8 +666,177 @@ function AdminWorkspace({ admin, onSignOut }: { admin: Admin; onSignOut: () => v
           onConfirm={handleConfirmQuota}
         />
       ) : null}
+      {keyCreateOpen ? (
+        <KeyCreateDialog
+          users={users ?? []}
+          onClose={() => setKeyCreateOpen(false)}
+          onSaved={async (name) => {
+            setKeyCreateOpen(false)
+            setNotice(`已为 ${name} 新增 API Key。`)
+            await loadExtra()
+          }}
+        />
+      ) : null}
       </div>
     </div>
+  )
+}
+
+function KeyCreateDialog({
+  users,
+  onClose,
+  onSaved,
+}: {
+  users: AdminUser[]
+  onClose: () => void
+  onSaved: (username: string) => Promise<void>
+}) {
+  const [form, setForm] = useState<AdminKeyInput>({
+    userId: users[0]?.id ?? '',
+    provider: '',
+    baseUrl: 'https://api.deepseek.com/v1',
+    model: 'deepseek-flash',
+    apiKey: '',
+    contextLength: 1_000_000,
+  })
+  const [error, setError] = useState<string | null>(null)
+  const [saving, setSaving] = useState(false)
+
+  async function submit() {
+    if (!form.userId) {
+      setError('请选择用户')
+      return
+    }
+    if (!form.provider.trim()) {
+      setError('给这套配置起个名字')
+      return
+    }
+    if (!form.baseUrl.trim().startsWith('http')) {
+      setError('Base URL 需要以 http:// 或 https:// 开头')
+      return
+    }
+    if (!form.model.trim()) {
+      setError('请填写模型名')
+      return
+    }
+    if (form.apiKey.trim().length < 8) {
+      setError('请填写有效的 API Key')
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      const target = users.find((user) => user.id === form.userId)
+      await api.createAdminKey({
+        ...form,
+        provider: form.provider.trim(),
+        baseUrl: form.baseUrl.trim(),
+        model: form.model.trim(),
+        apiKey: form.apiKey.trim(),
+      })
+      await onSaved(target?.username ?? form.userId)
+    } catch (err) {
+      setError(describeError(err, '新增失败，请稍后再试。'))
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <Modal
+      title="新增 API Key"
+      description="密钥会加密写入该用户的云端配置，App 里只显示尾号。"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="btn btn--ghost btn--sm" onClick={onClose}>
+            取消
+          </button>
+          <button type="button" className="btn btn--primary btn--sm" onClick={submit} disabled={saving}>
+            {saving ? '保存中…' : '保存'}
+          </button>
+        </>
+      }
+    >
+      <div className="form">
+        <div className="field">
+          <label className="field__label" htmlFor="key-user">用户</label>
+          <select
+            id="key-user"
+            className="input"
+            value={form.userId}
+            onChange={(event) => setForm({ ...form, userId: event.target.value })}
+          >
+            {users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.username} · {user.email}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div className="form__row">
+          <div className="field">
+            <label className="field__label" htmlFor="key-provider">配置名称</label>
+            <input
+              id="key-provider"
+              className="input"
+              value={form.provider}
+              onChange={(event) => setForm({ ...form, provider: event.target.value })}
+              placeholder="我的 DeepSeek"
+              maxLength={32}
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="key-model">模型</label>
+            <input
+              id="key-model"
+              className="input"
+              value={form.model}
+              onChange={(event) => setForm({ ...form, model: event.target.value })}
+              placeholder="deepseek-flash"
+            />
+          </div>
+        </div>
+        <div className="field">
+          <label className="field__label" htmlFor="key-base">Base URL</label>
+          <input
+            id="key-base"
+            className="input"
+            value={form.baseUrl}
+            onChange={(event) => setForm({ ...form, baseUrl: event.target.value })}
+            placeholder="https://api.deepseek.com/v1"
+          />
+        </div>
+        <div className="form__row">
+          <div className="field">
+            <label className="field__label" htmlFor="key-secret">API Key</label>
+            <input
+              id="key-secret"
+              className="input"
+              type="password"
+              value={form.apiKey}
+              onChange={(event) => setForm({ ...form, apiKey: event.target.value })}
+              placeholder="sk-…"
+              autoComplete="off"
+            />
+          </div>
+          <div className="field">
+            <label className="field__label" htmlFor="key-context">上下文长度</label>
+            <input
+              id="key-context"
+              className="input"
+              inputMode="numeric"
+              value={form.contextLength ?? ''}
+              onChange={(event) =>
+                setForm({ ...form, contextLength: Number(event.target.value) || null })
+              }
+              placeholder="1000000"
+            />
+          </div>
+        </div>
+        {error ? <p className="field__error" role="alert">{error}</p> : null}
+      </div>
+    </Modal>
   )
 }
 
