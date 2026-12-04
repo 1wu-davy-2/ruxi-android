@@ -249,10 +249,6 @@ private fun CodeLoginFields(vm: AccountViewModel) {
 
 @Composable
 private fun RegisterFields(vm: AccountViewModel) {
-    Field(vm.email, { vm.email = it }, "邮箱", "you@example.com", KeyboardType.Email)
-    Spacer(Modifier.height(12.dp))
-    CodeField(vm)
-    Spacer(Modifier.height(12.dp))
     Field(vm.nickname, { vm.nickname = it }, "昵称", "你想被怎么称呼")
     Spacer(Modifier.height(12.dp))
     Field(vm.phone, { vm.phone = it }, "手机号", "13800000000", KeyboardType.Phone)
@@ -262,6 +258,10 @@ private fun RegisterFields(vm: AccountViewModel) {
     Spacer(Modifier.height(12.dp))
     PasswordField("确认密码", vm.confirmPassword, { vm.confirmPassword = it }, vm.passwordVisible,
         onToggle = { vm.passwordVisible = !vm.passwordVisible })
+    Spacer(Modifier.height(12.dp))
+    Field(vm.email, { vm.email = it }, "邮箱", "you@example.com", KeyboardType.Email)
+    Spacer(Modifier.height(12.dp))
+    CodeField(vm)
     Spacer(Modifier.height(18.dp))
     PrimaryButton(text = if (vm.submitting) "请稍候…" else "注册", enabled = !vm.submitting, vm::submit)
     TextButton(onClick = vm::backToLogin) { Text("已有账号？返回登录") }
@@ -307,9 +307,9 @@ private fun CodeField(vm: AccountViewModel) {
         Box(Modifier.weight(1f)) {
             OutlinedTextField(
                 value = vm.code,
-                onValueChange = { input -> vm.code = input.filter { it.isDigit() }.take(6) },
+                onValueChange = { input -> vm.code = input.filter { it.isDigit() }.take(8) },
                 label = { Text("验证码") },
-                placeholder = { Text("6 位数字") },
+                placeholder = { Text("8 位数字") },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                 modifier = Modifier.fillMaxWidth(),

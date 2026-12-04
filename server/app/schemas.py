@@ -21,13 +21,13 @@ class RegisterRequest(BaseModel):
     birthDate: date | None = None
     adultConfirmed: bool = False
     password: str = Field(min_length=8, max_length=20)
-    code: str = Field(min_length=6, max_length=6)
+    code: str = Field(min_length=8, max_length=8)
 
 
 class LoginRequest(BaseModel):
     identifier: str = Field(min_length=3, max_length=190)
     password: str | None = Field(default=None, max_length=128)
-    code: str | None = Field(default=None, min_length=6, max_length=6)
+    code: str | None = Field(default=None, min_length=8, max_length=8)
 
     @model_validator(mode="after")
     def require_credential(self) -> "LoginRequest":
@@ -38,7 +38,7 @@ class LoginRequest(BaseModel):
 
 class ResetPasswordRequest(BaseModel):
     email: EmailStr
-    code: str = Field(min_length=6, max_length=6)
+    code: str = Field(min_length=8, max_length=8)
     password: str = Field(min_length=8, max_length=20)
 
 

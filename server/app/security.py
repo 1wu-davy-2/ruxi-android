@@ -30,7 +30,7 @@ def hash_code(email: str, purpose: str, code: str) -> str:
 
 
 def generate_code() -> str:
-    return f"{secrets.randbelow(1_000_000):06d}"
+    return f"{secrets.randbelow(100_000_000):08d}"
 
 
 def hash_token(raw: str) -> str:

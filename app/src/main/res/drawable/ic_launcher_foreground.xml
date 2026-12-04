@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- 面具外轮廓 -->
+    <path
+        android:pathData="M54,31 C64.8,31 74.5,40 74.5,54 C74.5,68.4 65.2,77 54,77 C42.8,77 33.5,68.4 33.5,54 C33.5,40 43.2,31 54,31 Z"
+        android:strokeColor="#E7A3AC"
+        android:strokeWidth="3.2"
+        android:strokeLineJoin="round" />
+
+    <!-- 左眼 -->
+    <path
+        android:fillColor="#E7A3AC"
+        android:pathData="M45.6,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" />
+
+    <!-- 右眼 -->
+    <path
+        android:fillColor="#E7A3AC"
+        android:pathData="M62.4,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" />
+
+    <!-- 嘴部弧线 -->
+    <path
+        android:pathData="M47.5,63.5 Q54,68.5 60.5,63.5"
+        android:strokeColor="#E7A3AC"
+        android:strokeWidth="2.6"
+        android:strokeLineCap="round" />
+
+    <!-- 顶部高光，避免图标过于单薄 -->
+    <path
+        android:pathData="M40.5,41.5 C43.5,36.8 48.3,34 54,33.6"
+        android:strokeColor="#E6C283"
+        android:strokeWidth="2"
+        android:strokeLineCap="round" />
+</vector>

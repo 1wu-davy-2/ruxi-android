@@ -39,6 +39,18 @@ docker compose logs web | grep ruxi.migrate
 
 迁移器按版本号判断，已执行过的版本自动跳过，只执行缺失的部分；应用每次启动都会做这个检查。
 
+### 内置测试账号
+
+`.env` 里开启后，应用首次启动会自动创建一个测试账号（已存在则跳过）：
+
+```dotenv
+SEED_TEST_USER=true
+TEST_USER_EMAIL=test@ruxi.app
+TEST_USER_PASSWORD=Ruxi1234
+```
+
+默认额度 9999 次、PRO 等级，邮箱已验证，可直接在 App 用邮箱 + 密码登录。**对公网开放前请改成 `SEED_TEST_USER=false`，或至少更换密码。**
+
 ### 构建在 pip 阶段失败
 
 两种表现，原因不同：

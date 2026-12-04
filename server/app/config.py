@@ -35,6 +35,9 @@ class Settings:
     dev_return_code: bool
     cors_origins: str
     auto_migrate: bool
+    seed_test_user: bool
+    test_user_email: str
+    test_user_password: str
 
     @property
     def database_url(self) -> str:
@@ -76,6 +79,9 @@ def get_settings() -> Settings:
         dev_return_code=_env("DEV_RETURN_CODE", "false").lower() == "true",
         cors_origins=_env("CORS_ORIGINS"),
         auto_migrate=_env("AUTO_MIGRATE", "true").lower() == "true",
+        seed_test_user=_env("SEED_TEST_USER", "false").lower() == "true",
+        test_user_email=_env("TEST_USER_EMAIL", "test@ruxi.app"),
+        test_user_password=_env("TEST_USER_PASSWORD", "Ruxi1234"),
     )
 
 

@@ -21,6 +21,7 @@ from .migrations_runner import run_migrations
 from .models import User
 from .routers import admin, auth, keys, sync, usage
 from .routers.auth import public_user
+from .seed import seed_test_user
 
 logging.basicConfig(
     level=logging.INFO,
@@ -38,6 +39,9 @@ async def lifespan(_: FastAPI):
             logger.info("数据库迁移已应用：%s", ", ".join(f"V{v}" for v in applied))
     else:
         logger.warning("AUTO_MIGRATE=false，跳过数据库迁移")
+
+    if settings.seed_test_user:
+        await asyncio.to_thread(seed_test_user)
     yield
 
 

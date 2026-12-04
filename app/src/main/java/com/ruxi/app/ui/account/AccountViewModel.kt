@@ -181,8 +181,8 @@ class AccountViewModel(
                     error = "验证码登录请使用邮箱"
                     return
                 }
-                if (code.length != 6) {
-                    error = "请输入 6 位验证码"
+                if (code.length != 8) {
+                    error = "请输入 8 位验证码"
                     return
                 }
                 launchSubmit { repository.loginCode(identifier.trim(), code.trim()) }
@@ -191,14 +191,6 @@ class AccountViewModel(
             Mode.REGISTER -> {
                 if (!adultConfirmed) {
                     error = "请先确认你已经成年"
-                    return
-                }
-                if (!email.contains("@")) {
-                    error = "请填写邮箱"
-                    return
-                }
-                if (code.length != 6) {
-                    error = "请输入 6 位验证码"
                     return
                 }
                 if (nickname.isBlank()) {
@@ -215,6 +207,14 @@ class AccountViewModel(
                 }
                 if (password != confirmPassword) {
                     error = "两次输入的密码不一致"
+                    return
+                }
+                if (!email.contains("@")) {
+                    error = "请填写邮箱"
+                    return
+                }
+                if (code.length != 8) {
+                    error = "请输入 8 位验证码"
                     return
                 }
                 launchSubmit {
@@ -241,8 +241,8 @@ class AccountViewModel(
                     error = "请填写注册邮箱"
                     return
                 }
-                if (code.length != 6) {
-                    error = "请输入 6 位验证码"
+                if (code.length != 8) {
+                    error = "请输入 8 位验证码"
                     return
                 }
                 passwordProblem(password)?.let {
