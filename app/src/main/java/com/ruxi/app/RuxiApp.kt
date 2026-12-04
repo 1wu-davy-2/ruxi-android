@@ -13,7 +13,6 @@ import com.ruxi.app.data.RoleRepository
 import com.ruxi.app.data.cloud.CloudAuthRepository
 import com.ruxi.app.data.cloud.CloudConfigStore
 import com.ruxi.app.data.cloud.SyncRepository
-import com.ruxi.app.sync.SyncWorker
 import com.ruxi.core.database.RuxiDatabase
 import com.ruxi.core.network.LlmGateway
 import com.ruxi.core.network.NetworkModule
@@ -35,7 +34,7 @@ class RuxiApp : Application() {
     override fun onCreate() {
         super.onCreate()
         container = AppContainer(this)
-        SyncWorker.schedule(this)
+        // React/WebView 外壳不再启动旧的原生同步任务
     }
 }
 
