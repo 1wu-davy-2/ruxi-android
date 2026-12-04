@@ -19,7 +19,7 @@ import { navigate, goBack } from '../lib/router'
 import { messagesFor, put, remove, uid } from '../lib/db'
 import { estimateTokens, selectHistory, streamCompletion, type LlmMessage } from '../lib/llm'
 import { runAgent, type AgentEvent } from '../lib/agent/loop'
-import { consumeQuota, getToken, streamServerChat } from '../lib/api'
+import { getToken, streamServerChat } from '../lib/api'
 import { formatTime, percent } from '../lib/format'
 import type { Message, Preset } from '../lib/types'
 
@@ -97,7 +97,6 @@ export function ChatPage({ id }: { id: string }) {
     settings,
     session,
     quota,
-    setQuota,
     refreshChats,
     showToast,
     patchSettings,
@@ -231,23 +230,7 @@ export function ChatPage({ id }: { id: string }) {
       setError('先去设置里选择一个模型：官方模型或你自己的配置')
       return
     }
-    if (session.mode === 'cloud' && target?.official) {
-      try {
-        const result = await consumeQuota(settings.apiBase, `chat-${uid()}`, chat.id, 'CHAT')
-        setQuota({
-          plan: result.plan,
-          total: result.quotaTotal,
-          used: result.quotaUsed,
-          remaining: result.quotaRemaining,
-        })
-      } catch (err) {
-        const message = (err as Error).message
-        if (message.includes('次数已用完')) setQuotaOpen(true)
-        else setError(message)
-        return
-      }
-    }
-
+    const quotaKey = `chat-${uid()}`
     const controller = new AbortController()
     abortRef.current = controller
     setInput('')
@@ -282,6 +265,8 @@ export function ChatPage({ id }: { id: string }) {
           history: recent,
           input: text,
           context: { presets, chats, currentChatId: chat.id, summary },
+          idempotencyKey: quotaKey,
+          conversationId: chat.id,
           signal: controller.signal,
           demo: session.mode === 'demo' || !target,
           onEvent: (event) => setAgentEvents((current) => [...current, event]),
@@ -300,6 +285,8 @@ export function ChatPage({ id }: { id: string }) {
             token: getToken(),
             model: target.model,
             configId: target.configId,
+            idempotencyKey: quotaKey,
+            conversationId: chat.id,
             messages: payload,
             signal: controller.signal,
             onDelta: (piece) => {
@@ -337,7 +324,11 @@ export function ChatPage({ id }: { id: string }) {
         else setCompactOpen(true)
       }
     } catch (err) {
-      if ((err as Error).name !== 'AbortError') setError((err as Error).message)
+      const message = (err as Error).message
+      if ((err as Error).name !== 'AbortError') {
+        if (message.includes('次数已用完')) setQuotaOpen(true)
+        else setError(message)
+      }
       if (buffer.trim()) await append('assistant', buffer.trim())
     } finally {
       setStreaming(false)

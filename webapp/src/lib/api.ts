@@ -228,6 +228,8 @@ type StreamPayload = {
   token: string | null
   model: string
   configId?: string | null
+  idempotencyKey?: string
+  conversationId?: string | null
   messages: { role: 'system' | 'user' | 'assistant'; content: string }[]
   signal?: AbortSignal
   onDelta: (text: string) => void
@@ -248,6 +250,8 @@ export async function streamServerChat(payload: StreamPayload): Promise<void> {
       body: JSON.stringify({
         model: payload.model,
         configId: payload.configId ?? null,
+        idempotencyKey: payload.idempotencyKey ?? null,
+        conversationId: payload.conversationId ?? null,
         messages: payload.messages,
         stream: true,
       }),

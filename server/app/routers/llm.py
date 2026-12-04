@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import logging
 from typing import Literal
+from uuid import uuid4
 
 import httpx
 from fastapi import APIRouter, Depends
@@ -16,6 +17,7 @@ from ..db import get_db
 from ..deps import get_current_user
 from ..errors import api_error
 from ..models import User, UserApiKey
+from ..quota import consume_quota
 
 router = APIRouter(prefix="/llm", tags=["llm"])
 logger = logging.getLogger("ruxi.llm")
@@ -33,6 +35,8 @@ class LlmChatRequest(BaseModel):
     temperature: float = Field(default=1.0, ge=0, le=2)
     max_tokens: int = Field(default=800, ge=16, le=8192)
     stream: bool = True
+    idempotencyKey: str | None = Field(default=None, min_length=6, max_length=80)
+    conversationId: str | None = Field(default=None, max_length=36)
 
 
 def official_models() -> list[dict]:
@@ -105,6 +109,20 @@ async def chat_completions(
     if not base or not api_key:
         raise api_error(503, "OFFICIAL_MODEL_UNAVAILABLE", "服务端尚未配置官方模型")
 
+    # 扣费下沉：官方模型每次代理调用扣 1 次；自有配置不扣。
+    quota_headers: dict[str, str] = {}
+    if not payload.configId:
+        key = payload.idempotencyKey or f"llm-{uuid4().hex}"
+        usage = consume_quota(db, user, key, "CHAT", payload.conversationId)
+        if usage.get("idempotent"):
+            raise api_error(409, "DUPLICATE_REQUEST", "这次请求已经处理过，请重新发起")
+        quota_headers = {
+            "X-Quota-Plan": str(usage.get("plan", "")),
+            "X-Quota-Total": str(usage.get("quotaTotal", 0)),
+            "X-Quota-Used": str(usage.get("quotaUsed", 0)),
+            "X-Quota-Remaining": str(usage.get("quotaRemaining", 0)),
+        }
+
     client = httpx.AsyncClient(timeout=None)
     request = client.build_request(
         "POST",
@@ -140,7 +158,7 @@ async def chat_completions(
         await client.aclose()
         if response.status_code >= 400:
             raise api_error(502, "UPSTREAM_ERROR", response.text[:400] or "模型服务返回错误")
-        return JSONResponse(response.json())
+        return JSONResponse(response.json(), headers=quota_headers)
 
     response = await client.send(request, stream=True)
 
@@ -161,5 +179,9 @@ async def chat_completions(
     return StreamingResponse(
         relay(),
         media_type="text/event-stream",
-        headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+            **quota_headers,
+        },
     )

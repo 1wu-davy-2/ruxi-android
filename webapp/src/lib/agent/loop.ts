@@ -23,6 +23,8 @@ type RunOptions = {
   input: string
   context: AgentContext
   configId?: string | null
+  idempotencyKey?: string
+  conversationId?: string | null
   maxSteps?: number
   signal?: AbortSignal
   demo?: boolean
@@ -98,6 +100,8 @@ async function complete(options: {
   model: string
   apiKey: string
   configId?: string | null
+  idempotencyKey?: string
+  conversationId?: string | null
   messages: LlmMessage[]
   signal?: AbortSignal
   temperature?: number
@@ -115,6 +119,8 @@ async function complete(options: {
         model: options.model,
         messages: options.messages,
         configId: options.configId ?? null,
+        idempotencyKey: options.idempotencyKey ?? null,
+        conversationId: options.conversationId ?? null,
         stream: false,
         temperature: options.temperature ?? 0.3,
         max_tokens: 1600,
@@ -245,6 +251,10 @@ export async function runAgent(options: RunOptions): Promise<{ final: string; st
       model: options.model,
       apiKey: options.apiKey,
       configId: options.configId,
+      idempotencyKey: options.idempotencyKey
+        ? `${options.idempotencyKey}-s${step}`
+        : undefined,
+      conversationId: options.conversationId,
       messages,
       signal: options.signal,
     })
@@ -310,6 +320,10 @@ export async function runAgent(options: RunOptions): Promise<{ final: string; st
     model: options.model,
     apiKey: options.apiKey,
     configId: options.configId,
+    idempotencyKey: options.idempotencyKey
+      ? `${options.idempotencyKey}-final`
+      : undefined,
+    conversationId: options.conversationId,
     messages: [
       ...messages,
       {
