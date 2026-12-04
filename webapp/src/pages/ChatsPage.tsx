@@ -1,11 +1,11 @@
-import { useEffect, useMemo, useState } from 'react'
-import { MessageSquarePlus, Search, X } from 'lucide-react'
-import { AppBar, Avatar, Empty, Page } from '../components/ui'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { MessageSquarePlus, Pencil, Search, Trash2, X } from 'lucide-react'
+import { AppBar, Avatar, Dialog, Empty, Page, Sheet } from '../components/ui'
 import { useApp } from '../store/AppStore'
 import { messagesFor } from '../lib/db'
 import { navigate } from '../lib/router'
 import { dayLabel, formatTime, preview } from '../lib/format'
-import type { Message } from '../lib/types'
+import type { Chat, Message } from '../lib/types'
 
 function greeting(): string {
   const hour = new Date().getHours()
@@ -16,10 +16,52 @@ function greeting(): string {
 }
 
 export function ChatsPage() {
-  const { chats, presets, settings, session } = useApp()
+  const { chats, presets, settings, session, deleteChat, renameChat, showToast } = useApp()
   const [lastMessages, setLastMessages] = useState<Record<string, Message | undefined>>({})
   const [searching, setSearching] = useState(false)
   const [query, setQuery] = useState('')
+  const [menuTarget, setMenuTarget] = useState<Chat | null>(null)
+  const [renameTarget, setRenameTarget] = useState<Chat | null>(null)
+  const [renameDraft, setRenameDraft] = useState('')
+  const [deleteTarget, setDeleteTarget] = useState<Chat | null>(null)
+
+  // 移动端没有右键，用 520ms 长按打开同一份操作菜单。
+  const pressTimer = useRef<number | null>(null)
+  const pressStart = useRef<{ x: number; y: number } | null>(null)
+  // 长按触发后要吞掉紧随其后的 click，否则会顺带进入对话。
+  const longPressed = useRef(false)
+
+  function clearPress() {
+    if (pressTimer.current) window.clearTimeout(pressTimer.current)
+    pressTimer.current = null
+    pressStart.current = null
+  }
+
+  function startPress(chat: Chat, event: React.PointerEvent) {
+    longPressed.current = false
+    pressStart.current = { x: event.clientX, y: event.clientY }
+    pressTimer.current = window.setTimeout(() => {
+      longPressed.current = true
+      clearPress()
+      setMenuTarget(chat)
+    }, 520)
+  }
+
+  function movePress(event: React.PointerEvent) {
+    const start = pressStart.current
+    if (!start) return
+    if (Math.abs(event.clientX - start.x) > 8 || Math.abs(event.clientY - start.y) > 8) {
+      clearPress()
+    }
+  }
+
+  function handleRowClick(chat: Chat) {
+    if (longPressed.current) {
+      longPressed.current = false
+      return
+    }
+    navigate({ name: 'chat', id: chat.id })
+  }
 
   useEffect(() => {
     let cancelled = false
@@ -59,6 +101,25 @@ export function ChatsPage() {
   const name =
     settings.userName ||
     (session.mode === 'cloud' ? session.user.username : session.mode === 'demo' ? '访客' : '')
+
+  async function handleRename() {
+    if (!renameTarget) return
+    const title = renameDraft.trim()
+    if (!title) {
+      showToast('标题不能为空')
+      return
+    }
+    await renameChat(renameTarget.id, title)
+    setRenameTarget(null)
+    showToast('已重命名')
+  }
+
+  async function handleDelete() {
+    if (!deleteTarget) return
+    await deleteChat(deleteTarget.id)
+    setDeleteTarget(null)
+    showToast('对话已删除')
+  }
 
   return (
     <div className="screen">
@@ -102,7 +163,7 @@ export function ChatsPage() {
         ) : null}
 
         {!searching ? (
-          <div className="stack" style={{ marginBottom: 22 }}>
+          <div className="stack" style={{ marginBottom: 20 }}>
             <p className="eyebrow">RUXI · 对话</p>
             <h1 className="h1">
               {greeting()}
@@ -149,12 +210,22 @@ export function ChatsPage() {
                   <button
                     type="button"
                     className="list-row"
-                    onClick={() => navigate({ name: 'chat', id: chat.id })}
+                    onClick={() => handleRowClick(chat)}
+                    onPointerDown={(event) => startPress(chat, event)}
+                    onPointerMove={movePress}
+                    onPointerUp={clearPress}
+                    onPointerLeave={clearPress}
+                    onPointerCancel={clearPress}
+                    onContextMenu={(event) => {
+                      event.preventDefault()
+                      clearPress()
+                      setMenuTarget(chat)
+                    }}
                   >
                     <Avatar name={preset?.name ?? chat.title} />
                     <span className="grow">
                       <span className="between">
-                        <span className="h3">{preset?.name ?? chat.title}</span>
+                        <span className="h3">{chat.title || preset?.name}</span>
                         <span className="meta mono">{formatTime(chat.updatedAt)}</span>
                       </span>
                       <span
@@ -172,9 +243,103 @@ export function ChatsPage() {
             })}
           </div>
         )}
-
-
       </Page>
+
+      <Sheet
+        open={Boolean(menuTarget)}
+        title={menuTarget?.title || '对话操作'}
+        onClose={() => setMenuTarget(null)}
+      >
+        <div className="list">
+          <button
+            type="button"
+            className="list-row"
+            onClick={() => {
+              if (!menuTarget) return
+              setRenameDraft(menuTarget.title)
+              setRenameTarget(menuTarget)
+              setMenuTarget(null)
+            }}
+          >
+            <span className="list-row__icon"><Pencil size={20} /></span>
+            <span className="grow">
+              <span className="h3">重命名</span>
+              <span className="meta" style={{ display: 'block', marginTop: 2 }}>
+                只改标题，不影响对话内容
+              </span>
+            </span>
+          </button>
+          <button
+            type="button"
+            className="list-row"
+            onClick={() => {
+              if (!menuTarget) return
+              setDeleteTarget(menuTarget)
+              setMenuTarget(null)
+            }}
+          >
+            <span className="list-row__icon" style={{ color: 'var(--danger)' }}>
+              <Trash2 size={20} />
+            </span>
+            <span className="grow">
+              <span className="h3" style={{ color: 'var(--danger)' }}>删除对话</span>
+              <span className="meta" style={{ display: 'block', marginTop: 2 }}>
+                消息一起删除，无法恢复
+              </span>
+            </span>
+          </button>
+        </div>
+      </Sheet>
+
+      <Dialog
+        open={Boolean(renameTarget)}
+        title="重命名对话"
+        onClose={() => setRenameTarget(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setRenameTarget(null)}
+            >
+              取消
+            </button>
+            <button type="button" className="btn btn--primary btn--sm" onClick={handleRename}>
+              保存
+            </button>
+          </>
+        }
+      >
+        <input
+          className="input"
+          value={renameDraft}
+          onChange={(event) => setRenameDraft(event.target.value)}
+          placeholder="给这段对话起个名字"
+          maxLength={40}
+          autoFocus
+        />
+      </Dialog>
+
+      <Dialog
+        open={Boolean(deleteTarget)}
+        title="删除这段对话？"
+        description="消息会一并删除，无法恢复。角色卡本身不受影响。"
+        onClose={() => setDeleteTarget(null)}
+        footer={
+          <>
+            <button
+              type="button"
+              className="btn btn--ghost btn--sm"
+              onClick={() => setDeleteTarget(null)}
+            >
+              取消
+            </button>
+            <button type="button" className="btn btn--danger btn--sm" onClick={handleDelete}>
+              删除
+            </button>
+          </>
+        }
+      />
     </div>
   )
 }

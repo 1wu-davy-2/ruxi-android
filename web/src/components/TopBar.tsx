@@ -1,21 +1,20 @@
 import { navigate } from '../router'
 
-const LINKS = [{ path: '/admin', label: '管理端' }]
-
-interface TopBarProps {
-  route: string
-}
-
-export function TopBar({ route }: TopBarProps) {
+/**
+ * 顶栏只保留品牌与「管理端」标识。
+ * 之前右侧还有一个「管理端」导航按钮，与左栏品牌区重复，已移除；
+ * 现在所有分区切换都在左侧菜单完成。
+ */
+export function TopBar() {
   return (
     <header className="topbar">
       <div className="topbar__inner">
         <a
           className="brandmark"
-          href="#/"
+          href="#/admin/users"
           onClick={(event) => {
             event.preventDefault()
-            navigate('/')
+            navigate('/admin/users')
           }}
           aria-label="入戏 · 云端管理"
         >
@@ -28,25 +27,9 @@ export function TopBar({ route }: TopBarProps) {
           </span>
         </a>
 
-        <nav className="topbar__nav" aria-label="主导航">
-          {LINKS.map((link) => {
-            const active = route === link.path
-            return (
-              <a
-                key={link.path}
-                className={active ? 'navlink navlink--active' : 'navlink'}
-                href={`#${link.path}`}
-                aria-current={active ? 'page' : undefined}
-                onClick={(event) => {
-                  event.preventDefault()
-                  navigate(link.path)
-                }}
-              >
-                {link.label}
-              </a>
-            )
-          })}
-        </nav>
+        <span className="topbar__badge" aria-label="当前位于管理端">
+          管理端
+        </span>
       </div>
     </header>
   )

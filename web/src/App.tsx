@@ -2,7 +2,7 @@ import { useEffect } from 'react'
 import { EmptyBlock } from './components/States'
 import { TopBar } from './components/TopBar'
 import { AdminPage } from './pages/Admin'
-import { navigate, useRoute } from './router'
+import { adminPath, navigate, parseAdminTab, useRoute } from './router'
 import { SessionProvider } from './session'
 
 export default function App() {
@@ -15,23 +15,32 @@ export default function App() {
 
 function AppShell() {
   const route = useRoute()
+  const isAdmin = route === '/' || route.startsWith('/admin')
 
+  // 空 hash 与根路径都归一到默认分区，且只在进入时补一次，
+  // 之后的分区切换由 AdminPage 自己写 URL。
   useEffect(() => {
-    if (window.location.hash !== '#/admin') navigate('/admin', true)
-  }, [])
+    if (route === '/') {
+      navigate(adminPath(parseAdminTab(route)), true)
+    }
+  }, [route])
 
   return (
     <div className="app">
-      <TopBar route={route} />
+      <TopBar />
       <main className="shell">
-        {route === '/admin' || route === '/' ? <AdminPage /> : null}
-        {route !== '/admin' && route !== '/' ? (
+        {isAdmin ? <AdminPage tab={parseAdminTab(route)} /> : null}
+        {!isAdmin ? (
           <div className="page">
             <EmptyBlock
               title="只有管理端"
               description="用户端已迁移到 App，这里仅保留管理功能。"
               action={
-                <button type="button" className="btn btn--primary btn--sm" onClick={() => navigate('/admin')}>
+                <button
+                  type="button"
+                  className="btn btn--primary btn--sm"
+                  onClick={() => navigate(adminPath(parseAdminTab(route)))}
+                >
                   前往管理端
                 </button>
               }
@@ -41,7 +50,7 @@ function AppShell() {
       </main>
       <footer className="sitefoot">
         <p>入戏 · 云端管理端</p>
-        <p>仅管理员可访问 · 会话与密钥按既定方案明文/加密分级存储</p>
+        <p>仅管理员可访问</p>
       </footer>
     </div>
   )

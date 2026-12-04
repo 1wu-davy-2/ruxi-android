@@ -14,16 +14,38 @@ export const STATUS_LABEL: Record<UserStatus, string> = {
   BANNED: '已封禁',
 }
 
+/**
+ * 审计动作名 → 中文。
+ * 服务端在 `server/app/routers/admin.py` 里用的是大写枚举，
+ * 新增动作时必须同步补这里，否则审计页会漏出英文原始键。
+ */
 export const ACTION_LABEL: Record<string, string> = {
   USER_BAN: '封禁用户',
   USER_UNBAN: '解封用户',
   BAN_USER: '封禁用户',
   UNBAN_USER: '解封用户',
+  USER_QUOTA_UPDATE: '调整额度',
   ADMIN_LOGIN: '管理员登录',
   ADMIN_LOGOUT: '管理员登出',
   ADMIN_PASSWORD_CHANGED: '修改管理员密码',
   USER_REGISTER: '用户注册',
   USER_LOGIN: '用户登录',
+  KEY_CREATE: '新增密钥',
+  KEY_DELETE: '删除密钥',
+  KEY_UPDATE: '更新密钥',
+  CONVERSATION_VIEW: '查看会话',
+}
+
+/** 审计目标类型 → 中文。服务端给的是表名或枚举，直接展示对管理员不友好。 */
+export const TARGET_LABEL: Record<string, string> = {
+  USER: '用户',
+  ADMIN: '管理员',
+  USER_KEY: '密钥',
+  user_api_key: '密钥',
+  CONVERSATION: '会话',
+  conversation: '会话',
+  MESSAGE: '消息',
+  message: '消息',
 }
 
 /** 审计 detail 可能是对象，压成一行可读文本用于悬浮提示 */
@@ -45,6 +67,10 @@ export function detailText(detail: unknown): string | undefined {
 
 export function actionLabel(action: string): string {
   return ACTION_LABEL[action] ?? action
+}
+
+export function targetLabel(targetType: string): string {
+  return TARGET_LABEL[targetType] ?? targetType
 }
 
 /** 计算是否已满 18 周岁（按本地时区的自然日比较） */

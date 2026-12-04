@@ -145,7 +145,11 @@ export function ModelSettings({ onContext }: { onContext: (value: number) => voi
       </div>
       {officialModels.length === 0 ? (
         <div className="card card--soft" style={{ padding: 12 }}>
-          <p className="meta">服务端还没有配置官方模型，请先在服务器 .env 设置 OFFICIAL_MODELS。</p>
+          {/* 面向用户：不暴露 .env / OFFICIAL_MODELS 这类部署细节，
+              那句提示属于运维，放在管理端更合适。 */}
+          <p className="meta">
+            官方模型暂未开放。你可以先在下方添加自己的中转站，选中后同样可以正常对话。
+          </p>
         </div>
       ) : (
         <div className="list">

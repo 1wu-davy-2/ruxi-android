@@ -32,6 +32,19 @@ const SETTINGS_KEY = 'ruxi.react.settings'
 
 type Toast = { id: number; message: string }
 
+/**
+ * 当前生效的模型。以前界面直接读 settings.llmModel，
+ * 但那个字段从来没有被写入过，所以「我的」页永远显示「未配置」。
+ * 现在统一由 activeModelId 解析出真实模型，界面只读这里。
+ */
+export type ActiveModel = {
+  label: string
+  model: string
+  contextLength: number | null
+  official: boolean
+  keyHint?: string
+}
+
 type AppValue = {
   ready: boolean
   settings: Settings
@@ -40,11 +53,14 @@ type AppValue = {
   chats: Chat[]
   officialModels: OfficialModel[]
   modelConfigs: CloudModelConfig[]
+  activeModel: ActiveModel | null
   session: Session
   quota: { used: number; total: number; remaining: number; plan: string } | null
   savePreset: (input: Partial<Preset> & { name: string }) => Promise<Preset>
   deletePreset: (id: string) => Promise<void>
   createChat: (preset: Preset) => Promise<Chat>
+  deleteChat: (id: string) => Promise<void>
+  renameChat: (id: string, title: string) => Promise<void>
   refreshChats: () => Promise<void>
   signInCloud: (identifier: string, password: string) => Promise<void>
   signInDemo: () => Promise<void>
@@ -277,6 +293,20 @@ export function AppProvider({ children }: { children: ReactNode }) {
     setChats((current) => current.filter((chat) => chat.presetId !== id))
   }, [])
 
+  const deleteChat = useCallback(async (id: string) => {
+    const messages = await messagesFor(id)
+    for (const message of messages) await remove('messages', message.id)
+    await remove('chats', id)
+    setChats((current) => current.filter((chat) => chat.id !== id))
+  }, [])
+
+  const renameChat = useCallback(async (id: string, title: string) => {
+    const existing = (await loadChats()).find((chat) => chat.id === id)
+    if (!existing) return
+    await put('chats', { ...existing, title: title.trim() || existing.title, updatedAt: Date.now() })
+    setChats(await loadChats())
+  }, [])
+
   const createChat = useCallback(async (preset: Preset) => {
     const existing = (await loadChats()).find((chat) => chat.presetId === preset.id)
     if (existing) return existing
@@ -346,6 +376,34 @@ export function AppProvider({ children }: { children: ReactNode }) {
     }
   }, [session])
 
+  const activeModel = useMemo<ActiveModel | null>(() => {
+    const activeId = settings.activeModelId
+    if (!activeId) return null
+
+    const official = officialModels.find((item) => `official:${item.id}` === activeId)
+    if (official) {
+      return {
+        label: official.label,
+        model: official.model,
+        contextLength: official.contextLength ?? null,
+        official: true,
+      }
+    }
+
+    const config = modelConfigs.find((item) => item.id === activeId)
+    if (config) {
+      return {
+        label: config.provider,
+        model: config.model,
+        contextLength: config.contextLength ?? null,
+        official: false,
+        keyHint: config.keyHint,
+      }
+    }
+
+    return null
+  }, [settings.activeModelId, officialModels, modelConfigs])
+
   const value: AppValue = {
     ready,
     settings,
@@ -354,11 +412,14 @@ export function AppProvider({ children }: { children: ReactNode }) {
     chats,
     officialModels,
     modelConfigs,
+    activeModel,
     session,
     quota,
     savePreset,
     deletePreset,
     createChat,
+    deleteChat,
+    renameChat,
     refreshChats,
     signInCloud,
     signInDemo,

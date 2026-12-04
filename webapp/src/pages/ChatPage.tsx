@@ -112,7 +112,7 @@ export function ChatPage({ id }: { id: string }) {
   const [streamText, setStreamText] = useState('')
   const [error, setError] = useState<string | null>(null)
   const [menuOpen, setMenuOpen] = useState(false)
-  const [meterOpen, setMeterOpen] = useState(true)
+  const [meterOpen, setMeterOpen] = useState(false)
   const [compactOpen, setCompactOpen] = useState(false)
   const [compactReason, setCompactReason] = useState('')
   const [clearOpen, setClearOpen] = useState(false)
@@ -415,19 +415,13 @@ export function ChatPage({ id }: { id: string }) {
         bordered
       />
 
+      {/* 上下文用量是开发者指标，默认收起为一行小字，点开才展开完整进度条 */}
       <button
         type="button"
         onClick={() => setMeterOpen((value) => !value)}
-        style={{
-          display: 'block',
-          width: '100%',
-          padding: '10px var(--page-x)',
-          background: 'var(--surface)',
-          borderBottom: '1px solid var(--line)',
-          textAlign: 'left',
-        }}
+        className={meterOpen ? 'ctxbar ctxbar--open' : 'ctxbar'}
         aria-expanded={meterOpen}
-        aria-label="上下文用量"
+        aria-label={meterOpen ? '收起上下文用量' : '展开上下文用量'}
       >
         {meterOpen ? (
           <Meter
@@ -436,11 +430,13 @@ export function ChatPage({ id }: { id: string }) {
             threshold={settings.compactRatio}
           />
         ) : (
-          <span className="meta mono">
-            ctx ~{Math.round(ratio * 100)}% · 点击展开
+          <span className="ctxbar__collapsed">
+            <span className="ctxbar__dot" data-level={ratio >= settings.compactRatio ? 'warn' : 'ok'} />
+            上下文 {Math.round(ratio * 100)}%
           </span>
         )}
       </button>
+
 
       <div className="page" style={{ paddingInline: 0, display: 'flex', flexDirection: 'column' }}>
         <div className="thread grow">
@@ -508,23 +504,6 @@ export function ChatPage({ id }: { id: string }) {
         </div>
       </div>
 
-      <div className="agent-bar">
-        <button
-          type="button"
-          className={`agent-chip${settings.agentEnabled ? ' agent-chip--on' : ''}`}
-          aria-pressed={settings.agentEnabled}
-          onClick={() => patchSettings({ agentEnabled: !settings.agentEnabled })}
-        >
-          <Bot size={15} />
-          Agent
-        </button>
-        <span className="meta">
-          {settings.agentEnabled
-            ? '可调用时间、计算、预设查询、长期记忆'
-            : '普通角色对话，不调用工具'}
-        </span>
-      </div>
-
       <div className="composer">
         <textarea
           ref={textareaRef}
@@ -565,6 +544,30 @@ export function ChatPage({ id }: { id: string }) {
 
       <Sheet open={menuOpen} title="对话操作" onClose={() => setMenuOpen(false)}>
         <div className="list">
+          <button
+            type="button"
+            className="list-row"
+            aria-pressed={settings.agentEnabled}
+            onClick={() => patchSettings({ agentEnabled: !settings.agentEnabled })}
+          >
+            <span className="list-row__icon"><Bot size={20} /></span>
+            <span className="grow">
+              <span className="h3">Agent 模式</span>
+              <span className="meta" style={{ display: 'block', marginTop: 2 }}>
+                {settings.agentEnabled
+                  ? '已开启：可调用时间、计算、预设查询、长期记忆'
+                  : '已关闭：普通角色对话，不调用工具'}
+              </span>
+            </span>
+            <span
+              className="switch"
+              role="switch"
+              aria-checked={settings.agentEnabled}
+              aria-label="Agent 模式"
+            >
+              <span className="switch__thumb" />
+            </span>
+          </button>
           <button
             type="button"
             className="list-row"

@@ -1,9 +1,15 @@
 import { useSyncExternalStore } from 'react'
 
-/** 极简 hash 路由：#/  #/login  #/console  #/admin */
+/**
+ * 极简 hash 路由。
+ * 管理端四个分区各自有独立 URL：/admin/users · /admin/conversations · /admin/keys · /admin/audit
+ * 刷新、分享链接、浏览器后退都能回到正确分区。
+ */
 
-export const ROUTES = ['/', '/login', '/console', '/admin'] as const
-export type RoutePath = (typeof ROUTES)[number]
+export const ADMIN_TABS = ['users', 'conversations', 'keys', 'audit'] as const
+export type AdminTab = (typeof ADMIN_TABS)[number]
+
+export const DEFAULT_ADMIN_TAB: AdminTab = 'users'
 
 const listeners = new Set<() => void>()
 
@@ -43,4 +49,17 @@ export function navigate(to: string, replace = false): void {
   } else {
     window.location.hash = to
   }
+}
+
+/** 从任意路径解析管理端分区，非管理端路径返回默认分区 */
+export function parseAdminTab(path: string): AdminTab {
+  if (!path.startsWith('/admin')) return DEFAULT_ADMIN_TAB
+  const segment = path.replace(/^\/admin\/?/, '').split('/')[0] ?? ''
+  return (ADMIN_TABS as readonly string[]).includes(segment)
+    ? (segment as AdminTab)
+    : DEFAULT_ADMIN_TAB
+}
+
+export function adminPath(tab: AdminTab): string {
+  return `/admin/${tab}`
 }

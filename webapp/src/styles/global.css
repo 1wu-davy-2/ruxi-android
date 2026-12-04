@@ -811,6 +811,44 @@ a {
 /* 用量条                                                              */
 /* ------------------------------------------------------------------ */
 
+/* 默认收起：只留一行小字，点开才看完整进度条。 */
+.ctxbar {
+  display: block;
+  width: 100%;
+  padding: 7px var(--page-x);
+  background: transparent;
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  transition: background var(--dur-fast) var(--ease-standard);
+}
+
+.ctxbar--open {
+  padding: 10px var(--page-x);
+  background: var(--surface);
+}
+
+.ctxbar__collapsed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: var(--text-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--text-2);
+}
+
+.ctxbar__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-2);
+  opacity: 0.85;
+}
+
+.ctxbar__dot[data-level="warn"] {
+  background: var(--amber);
+  opacity: 1;
+}
+
 .meter {
   display: flex;
   flex-direction: column;
@@ -1052,6 +1090,26 @@ a {
   font-size: 12.5px;
   color: var(--text-2);
   line-height: 1.5;
+}
+
+/* 独占一行的入口：图标在左，文字居中排列，右侧箭头。写在 .quick 之后才能覆盖它 */
+.quick--wide {
+  grid-column: 1 / -1;
+  flex-direction: row;
+  align-items: center;
+  gap: 12px;
+  min-height: 0;
+  padding: 14px;
+}
+
+.quick--wide .quick__label,
+.quick--wide .quick__sub {
+  display: block;
+  text-align: left;
+}
+
+.quick--wide .quick__label {
+  margin-bottom: 3px;
 }
 
 .pref-row {

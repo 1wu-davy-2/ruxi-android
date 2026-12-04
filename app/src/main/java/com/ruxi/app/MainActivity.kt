@@ -55,7 +55,7 @@ class MainActivity : ComponentActivity() {
             settings.loadsImagesAutomatically = true
             settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.userAgentString = "${settings.userAgentString} RuxiApp/0.7.0"
+            settings.userAgentString = "${settings.userAgentString} RuxiApp/0.7.1"
 
             webViewClient = object : WebViewClient() {
                 override fun onReceivedError(

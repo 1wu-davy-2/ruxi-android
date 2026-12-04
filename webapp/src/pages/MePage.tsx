@@ -1,9 +1,9 @@
 import {
   ChevronRight,
+  Cloud,
   FileDown,
   HardDrive,
   Info,
-  Palette,
   Plus,
   Settings2,
   ShieldCheck,
@@ -16,11 +16,14 @@ import { formatContext } from '../lib/llm'
 import type { ThemeMode } from '../lib/types'
 
 export function MePage() {
-  const { settings, patchSettings, session, presets, chats } = useApp()
+  const { settings, patchSettings, session, presets, chats, activeModel, quota } = useApp()
 
   const name =
     settings.userName.trim() ||
     (session.mode === 'demo' ? '访客' : session.mode === 'cloud' ? '我' : '未登录')
+
+  const themeLabel =
+    settings.theme === 'dark' ? '深色' : settings.theme === 'light' ? '浅色' : '跟随系统'
 
   return (
     <div className="screen">
@@ -43,31 +46,49 @@ export function MePage() {
           <div className="row" style={{ gap: 16, alignItems: 'center' }}>
             <Avatar name={name} size="lg" />
             <div className="grow">
-              <h1
-                className="display"
-                style={{ fontSize: 28, marginTop: 0, letterSpacing: '0.03em' }}
-              >
+              <h1 className="display" style={{ fontSize: 26, marginTop: 0, letterSpacing: '0.02em' }}>
                 {name}
               </h1>
               <p className="small" style={{ marginTop: 4 }}>
-                设定与对话都存在本机
+                {session.mode === 'cloud' ? '已登录，对话同步到云端' : '设定与对话都存在本机'}
               </p>
             </div>
             <span className="badge">
               <HardDrive size={13} />
-              本地
+              {session.mode === 'cloud' ? '已同步' : '本地'}
             </span>
           </div>
 
+          {quota ? (
+            <>
+              <div className="divider" />
+              <div className="between">
+                <div>
+                  <span className="meta">本月剩余</span>
+                  <span
+                    className="ring__value"
+                    style={{ display: 'block', fontSize: 24, marginTop: 2 }}
+                  >
+                    {quota.remaining}
+                    <span className="meta" style={{ fontSize: 13, marginLeft: 4 }}>
+                      / {quota.total} 次
+                    </span>
+                  </span>
+                </div>
+                <span className="badge badge--rose">{quota.plan}</span>
+              </div>
+            </>
+          ) : null}
+
           <div className="divider" />
 
-          <div className="row" style={{ gap: 28 }}>
+          <div className="row" style={{ gap: 24 }}>
             <button
               type="button"
               onClick={() => navigate({ name: 'presets' }, { replace: true })}
               style={{ textAlign: 'left' }}
             >
-              <span className="ring__value" style={{ fontSize: 22 }}>{presets.length}</span>
+              <span className="ring__value" style={{ fontSize: 20 }}>{presets.length}</span>
               <span className="meta" style={{ display: 'block' }}>张预设</span>
             </button>
             <button
@@ -75,18 +96,27 @@ export function MePage() {
               onClick={() => navigate({ name: 'chats' }, { replace: true })}
               style={{ textAlign: 'left' }}
             >
-              <span className="ring__value" style={{ fontSize: 22 }}>{chats.length}</span>
+              <span className="ring__value" style={{ fontSize: 20 }}>{chats.length}</span>
               <span className="meta" style={{ display: 'block' }}>段对话</span>
             </button>
-            <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
-              <span className="meta">模型</span>
-              <span className="small" style={{ display: 'block', color: 'var(--text)' }}>
-                {settings.llmModel || '未配置'}
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'settings' })}
+              style={{ marginLeft: 'auto', textAlign: 'right' }}
+            >
+              <span className="meta">当前模型</span>
+              <span
+                className="small truncate"
+                style={{ display: 'block', color: 'var(--text)', maxWidth: 150 }}
+              >
+                {activeModel ? activeModel.label : '未选择'}
               </span>
               <span className="meta">
-                上下文 {formatContext(settings.contextLimit)}
+                {activeModel?.contextLength
+                  ? `上下文 ${formatContext(activeModel.contextLength)}`
+                  : `上下文 ${formatContext(settings.contextLimit)}`}
               </span>
-            </div>
+            </button>
           </div>
         </section>
 
@@ -105,21 +135,24 @@ export function MePage() {
             <span className="quick__label">新建角色</span>
             <span className="quick__sub">从一句话开始写</span>
           </button>
-          <button type="button" className="quick" onClick={() => navigate({ name: 'settings' })}>
-            <span className="quick__icon"><Sparkles size={19} /></span>
-            <span className="quick__label">模型接入</span>
-            <span className="quick__sub">
-              {settings.llmModel ? settings.llmModel : '还没配置中转站'}
+          {/* 外观设置就在下面，这里不再放重复入口；模型接入独占一行更醒目 */}
+          <button
+            type="button"
+            className="quick quick--wide"
+            onClick={() => navigate({ name: 'settings' })}
+          >
+            <span className="quick__icon">
+              {activeModel?.official ? <Cloud size={19} /> : <Sparkles size={19} />}
             </span>
-          </button>
-          <button type="button" className="quick" onClick={() => navigate({ name: 'settings' })}>
-            <span className="quick__icon"><Palette size={19} /></span>
-            <span className="quick__label">外观与可读性</span>
-            <span className="quick__sub">
-              {settings.theme === 'dark' ? '深色' : settings.theme === 'light' ? '浅色' : '跟随系统'}
-              {' · '}
-              {settings.contrast === 'high' ? '高对比' : '标准'}
+            <span className="grow">
+              <span className="quick__label">模型接入</span>
+              <span className="quick__sub truncate" style={{ display: 'block' }}>
+                {activeModel
+                  ? `${activeModel.label} · ${activeModel.model}`
+                  : '还没选择模型，先去设置里选一个'}
+              </span>
             </span>
+            <ChevronRight size={18} className="chevron" />
           </button>
         </div>
 
