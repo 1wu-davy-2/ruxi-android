@@ -1,0 +1,124 @@
+export type LlmMessage = {
+  role: 'system' | 'user' | 'assistant'
+  content: string
+}
+
+type StreamOptions = {
+  baseUrl: string
+  model: string
+  apiKey: string
+  messages: LlmMessage[]
+  signal?: AbortSignal
+  demoReply?: string
+  onDelta: (text: string) => void
+}
+
+const DEMO_LINES = [
+  '那就先坐一会儿。',
+  '茶还热着，别急着说话。',
+  '你今天的声音，比平时低一点。',
+  '我不问，等你想说的时候再说。',
+]
+
+function demoText(seed?: string) {
+  if (seed) return seed
+  const index = Math.floor(Math.random() * DEMO_LINES.length)
+  return `${DEMO_LINES[index]}\n\n（本地演示回复，不会调用模型）`
+}
+
+async function streamDemo(text: string, signal: AbortSignal | undefined, onDelta: (t: string) => void) {
+  const pieces = text.match(/[^\n]{1,6}|\n/g) ?? [text]
+  for (const piece of pieces) {
+    if (signal?.aborted) return
+    onDelta(piece)
+    await new Promise((resolve) => setTimeout(resolve, 28))
+  }
+}
+
+export async function streamCompletion(options: StreamOptions): Promise<void> {
+  const { baseUrl, model, apiKey, messages, signal, onDelta, demoReply } = options
+
+  if (!baseUrl.trim() || !model.trim()) {
+    await streamDemo(demoText(demoReply), signal, onDelta)
+    return
+  }
+
+  const base = baseUrl.replace(/\/+$/, '')
+  const endpoint = base.endsWith('/chat/completions') ? base : `${base}/chat/completions`
+
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'text/event-stream',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+      body: JSON.stringify({
+        model,
+        messages,
+        stream: true,
+        temperature: 0.95,
+        max_tokens: 500,
+        stream_options: { include_usage: true },
+      }),
+      signal,
+    })
+  } catch (error) {
+    if ((error as Error).name === 'AbortError') return
+    throw new Error('连不上模型接入点，请检查设置里的地址与网络')
+  }
+
+  if (!response.ok || !response.body) {
+    const detail = await response.text().catch(() => '')
+    throw new Error(detail.slice(0, 160) || `模型请求失败（HTTP ${response.status}）`)
+  }
+
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { value, done } = await reader.read()
+    if (done) break
+    buffer += decoder.decode(value, { stream: true })
+
+    const lines = buffer.split('\n')
+    buffer = lines.pop() ?? ''
+
+    for (const raw of lines) {
+      const line = raw.trim()
+      if (!line.startsWith('data:')) continue
+      const data = line.slice(5).trim()
+      if (!data || data === '[DONE]') continue
+      try {
+        const parsed = JSON.parse(data) as {
+          choices?: { delta?: { content?: string } }[]
+        }
+        const piece = parsed.choices?.[0]?.delta?.content
+        if (piece) onDelta(piece)
+      } catch {
+        // 忽略非 JSON 的心跳行
+      }
+    }
+  }
+}
+
+export function estimateTokens(text: string): number {
+  let cjk = 0
+  let other = 0
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0
+    if (
+      (code >= 0x3400 && code <= 0x9fff) ||
+      (code >= 0x3000 && code <= 0x303f) ||
+      (code >= 0xf900 && code <= 0xfaff)
+    ) {
+      cjk += 1
+    } else {
+      other += 1
+    }
+  }
+  return cjk + Math.ceil(other / 4)
+}

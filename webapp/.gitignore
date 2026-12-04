@@ -1,0 +1,13 @@
+node_modules
+dist
+.playwright-cli
+*.local
+*.log
+
+# local screenshots
+/me*.png
+/current.png
+/settings.png
+/chats.png
+/chat-*.png
+/register.png

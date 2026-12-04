@@ -1,0 +1,269 @@
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react'
+import { DEFAULT_SETTINGS, type Chat, type Preset, type Session, type Settings } from '../lib/types'
+import {
+  getAll,
+  loadChats,
+  loadPresets,
+  messagesFor,
+  put,
+  remove,
+  uid,
+} from '../lib/db'
+import * as api from '../lib/api'
+
+const SETTINGS_KEY = 'ruxi.react.settings'
+
+type Toast = { id: number; message: string }
+
+type AppValue = {
+  ready: boolean
+  settings: Settings
+  patchSettings: (patch: Partial<Settings>) => void
+  presets: Preset[]
+  chats: Chat[]
+  session: Session
+  quota: { used: number; total: number; remaining: number; plan: string } | null
+  savePreset: (input: Partial<Preset> & { name: string }) => Promise<Preset>
+  deletePreset: (id: string) => Promise<void>
+  createChat: (preset: Preset) => Promise<Chat>
+  refreshChats: () => Promise<void>
+  signInCloud: (identifier: string, password: string) => Promise<void>
+  signInDemo: () => Promise<void>
+  signOut: () => Promise<void>
+  setQuota: (quota: { used: number; total: number; remaining: number; plan: string }) => void
+  toast: Toast | null
+  showToast: (message: string) => void
+}
+
+const AppContext = createContext<AppValue | null>(null)
+
+function readSettings(): Settings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY)
+    if (!raw) return DEFAULT_SETTINGS
+    return { ...DEFAULT_SETTINGS, ...(JSON.parse(raw) as Partial<Settings>) }
+  } catch {
+    return DEFAULT_SETTINGS
+  }
+}
+
+export function AppProvider({ children }: { children: ReactNode }) {
+  const [ready, setReady] = useState(false)
+  const [settings, setSettings] = useState<Settings>(readSettings)
+  const [presets, setPresets] = useState<Preset[]>([])
+  const [chats, setChats] = useState<Chat[]>([])
+  const [session, setSession] = useState<Session>({ mode: 'guest' })
+  const [toast, setToast] = useState<Toast | null>(null)
+  const toastTimer = useRef<number | null>(null)
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimer.current) window.clearTimeout(toastTimer.current)
+    setToast({ id: Date.now(), message })
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  const patchSettings = useCallback((patch: Partial<Settings>) => {
+    setSettings((current) => {
+      const next = { ...current, ...patch }
+      localStorage.setItem(SETTINGS_KEY, JSON.stringify(next))
+      return next
+    })
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    ;(async () => {
+      try {
+        const [loadedPresets, loadedChats] = await Promise.all([loadPresets(), loadChats()])
+        if (cancelled) return
+        setPresets(loadedPresets)
+        setChats(loadedChats)
+
+        const base = readSettings().apiBase
+        if (api.hasToken()) {
+          try {
+            const data = await api.me(base)
+            if (!cancelled) setSession({ mode: 'cloud', user: data.user, token: 'cookie' })
+          } catch {
+            api.setToken(null)
+          }
+        }
+      } catch (error) {
+        console.error('本地数据初始化失败', error)
+      } finally {
+        if (!cancelled) setReady(true)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
+    const root = document.documentElement
+    const media = window.matchMedia('(prefers-color-scheme: dark)')
+
+    const apply = () => {
+      const theme =
+        settings.theme === 'system' ? (media.matches ? 'dark' : 'light') : settings.theme
+      root.dataset.theme = theme
+      root.dataset.contrast = settings.contrast
+      root.dataset.font = settings.font
+      root.dataset.motion = settings.motion
+      const meta = document.querySelector('meta[name="theme-color"]')
+      meta?.setAttribute('content', theme === 'dark' ? '#08070B' : '#F6F1F4')
+    }
+
+    apply()
+    if (settings.theme === 'system') {
+      media.addEventListener('change', apply)
+      return () => media.removeEventListener('change', apply)
+    }
+  }, [settings])
+
+  const refreshChats = useCallback(async () => {
+    setChats(await loadChats())
+  }, [])
+
+  const savePreset = useCallback(async (input: Partial<Preset> & { name: string }) => {
+    const now = Date.now()
+    const existing = input.id ? (await getAll<Preset>('presets')).find((p) => p.id === input.id) : null
+    const preset: Preset = {
+      id: existing?.id ?? uid(),
+      name: input.name.trim(),
+      tagline: input.tagline?.trim() ?? existing?.tagline ?? '',
+      description: input.description?.trim() ?? existing?.description ?? '',
+      personality: input.personality?.trim() ?? existing?.personality ?? '',
+      speechStyle: input.speechStyle?.trim() ?? existing?.speechStyle ?? '',
+      boundaries: input.boundaries?.trim() ?? existing?.boundaries ?? '',
+      safeword: input.safeword?.trim() || existing?.safeword || '红灯',
+      greeting: input.greeting?.trim() ?? existing?.greeting ?? '',
+      source: input.source ?? existing?.source ?? '自建',
+      createdAt: existing?.createdAt ?? now,
+      updatedAt: now,
+    }
+    await put('presets', preset)
+    setPresets((current) => {
+      const next = current.filter((item) => item.id !== preset.id)
+      return [preset, ...next]
+    })
+    return preset
+  }, [])
+
+  const deletePreset = useCallback(async (id: string) => {
+    const related = (await loadChats()).filter((chat) => chat.presetId === id)
+    for (const chat of related) {
+      const messages = await messagesFor(chat.id)
+      for (const message of messages) await remove('messages', message.id)
+      await remove('chats', chat.id)
+    }
+    await remove('presets', id)
+    setPresets((current) => current.filter((item) => item.id !== id))
+    setChats((current) => current.filter((chat) => chat.presetId !== id))
+  }, [])
+
+  const createChat = useCallback(async (preset: Preset) => {
+    const existing = (await loadChats()).find((chat) => chat.presetId === preset.id)
+    if (existing) return existing
+    const now = Date.now()
+    const chat: Chat = {
+      id: uid(),
+      presetId: preset.id,
+      title: preset.name,
+      createdAt: now,
+      updatedAt: now,
+    }
+    await put('chats', chat)
+    if (preset.greeting) {
+      await put('messages', {
+        id: uid(),
+        chatId: chat.id,
+        role: 'assistant',
+        content: preset.greeting,
+        createdAt: now,
+      })
+    }
+    setChats((current) => [chat, ...current])
+    return chat
+  }, [])
+
+  const signInCloud = useCallback(
+    async (identifier: string, password: string) => {
+      const data = await api.login(settings.apiBase, identifier, password)
+      setSession({ mode: 'cloud', user: data.user, token: data.accessToken })
+    },
+    [settings.apiBase],
+  )
+
+  const signInDemo = useCallback(async () => {
+    setSession({ mode: 'demo' })
+  }, [])
+
+  const signOut = useCallback(async () => {
+    if (session.mode === 'cloud') await api.logout(settings.apiBase)
+    setSession({ mode: 'guest' })
+  }, [session.mode, settings.apiBase])
+
+  const setQuota = useCallback((quota: { used: number; total: number; remaining: number; plan: string }) => {
+    setSession((current) => {
+      if (current.mode !== 'cloud') return current
+      return {
+        ...current,
+        user: {
+          ...current.user,
+          plan: quota.plan,
+          quotaTotal: quota.total,
+          quotaUsed: quota.used,
+          quotaRemaining: quota.remaining,
+        },
+      }
+    })
+  }, [])
+
+  const quota = useMemo(() => {
+    if (session.mode !== 'cloud') return null
+    return {
+      used: session.user.quotaUsed,
+      total: session.user.quotaTotal,
+      remaining: session.user.quotaRemaining,
+      plan: session.user.plan,
+    }
+  }, [session])
+
+  const value: AppValue = {
+    ready,
+    settings,
+    patchSettings,
+    presets,
+    chats,
+    session,
+    quota,
+    savePreset,
+    deletePreset,
+    createChat,
+    refreshChats,
+    signInCloud,
+    signInDemo,
+    signOut,
+    setQuota,
+    toast,
+    showToast,
+  }
+
+  return <AppContext.Provider value={value}>{children}</AppContext.Provider>
+}
+
+export function useApp(): AppValue {
+  const context = useContext(AppContext)
+  if (!context) throw new Error('useApp must be used inside AppProvider')
+  return context
+}
