@@ -122,3 +122,89 @@ export function estimateTokens(text: string): number {
   }
   return cjk + Math.ceil(other / 4)
 }
+
+export type RemoteModel = {
+  id: string
+  contextLength?: number
+}
+
+function firstNumber(values: unknown[]): number | undefined {
+  for (const value of values) {
+    if (typeof value === 'number' && Number.isFinite(value) && value > 0) return value
+    if (typeof value === 'string' && /^\d+$/.test(value)) return Number(value)
+  }
+  return undefined
+}
+
+export function formatContext(value: number): string {
+  if (!Number.isFinite(value) || value <= 0) return '未知'
+  if (value >= 1_000_000) {
+    const millions = value / 1_000_000
+    return `${Number.isInteger(millions) ? millions : millions.toFixed(1)}M`
+  }
+  if (value >= 1000) {
+    const k = value / 1000
+    return `${Number.isInteger(k) ? k : k.toFixed(0)}K`
+  }
+  return String(value)
+}
+
+/** OpenAI 兼容的 /models，不同中转站字段不完全一致，尽量把上下文长度捞出来。 */
+export async function listModels(baseUrl: string, apiKey: string): Promise<RemoteModel[]> {
+  const base = baseUrl.trim().replace(/\/+$/, '')
+  if (!base) throw new Error('先填写中转站地址')
+  const endpoint = base.endsWith('/models') ? base : `${base}/models`
+
+  let response: Response
+  try {
+    response = await fetch(endpoint, {
+      headers: {
+        Accept: 'application/json',
+        ...(apiKey ? { Authorization: `Bearer ${apiKey}` } : {}),
+      },
+    })
+  } catch {
+    throw new Error('连不上中转站，检查地址、网络或 CORS 设置')
+  }
+
+  if (!response.ok) {
+    const detail = await response.text().catch(() => '')
+    throw new Error(detail.slice(0, 160) || `获取模型失败（HTTP ${response.status}）`)
+  }
+
+  const payload = (await response.json().catch(() => null)) as unknown
+  const rows = Array.isArray(payload)
+    ? payload
+    : Array.isArray((payload as { data?: unknown[] } | null)?.data)
+      ? ((payload as { data: unknown[] }).data)
+      : Array.isArray((payload as { models?: unknown[] } | null)?.models)
+        ? ((payload as { models: unknown[] }).models)
+        : []
+
+  const models: RemoteModel[] = []
+  for (const row of rows) {
+    if (typeof row === 'string') {
+      models.push({ id: row })
+      continue
+    }
+    if (!row || typeof row !== 'object') continue
+    const record = row as Record<string, unknown>
+    const id = String(record.id ?? record.name ?? record.model ?? '').trim()
+    if (!id) continue
+    const topProvider = record.top_provider as Record<string, unknown> | undefined
+    const meta = record.meta as Record<string, unknown> | undefined
+    const contextLength = firstNumber([
+      record.context_length,
+      record.context_window,
+      record.max_context_length,
+      record.max_model_len,
+      record.max_input_tokens,
+      topProvider?.context_length,
+      meta?.n_ctx_train,
+      meta?.n_ctx,
+    ])
+    models.push({ id, contextLength })
+  }
+
+  return models.sort((a, b) => a.id.localeCompare(b.id))
+}

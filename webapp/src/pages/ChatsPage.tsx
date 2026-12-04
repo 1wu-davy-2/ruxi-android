@@ -103,7 +103,7 @@ export function ChatsPage() {
 
         {!searching ? (
           <div className="stack" style={{ marginBottom: 22 }}>
-            <p className="eyebrow">{session.mode === 'demo' ? '本地体验' : '云端已同步'}</p>
+            <p className="eyebrow">RUXI · 对话</p>
             <h1 className="h1">
               {greeting()}
               {name ? `，${name}` : ''}
@@ -173,25 +173,7 @@ export function ChatsPage() {
           </div>
         )}
 
-        {session.mode === 'demo' ? (
-          <div className="card card--soft" style={{ marginTop: 22 }}>
-            <div className="between">
-              <div>
-                <div className="h3">本地体验模式</div>
-                <p className="meta" style={{ marginTop: 4 }}>
-                  不会连接云端，也不消耗额度
-                </p>
-              </div>
-              <button
-                type="button"
-                className="text-btn"
-                onClick={() => navigate({ name: 'auth', mode: 'login' }, { replace: true })}
-              >
-                连接账号
-              </button>
-            </div>
-          </div>
-        ) : null}
+
       </Page>
     </div>
   )

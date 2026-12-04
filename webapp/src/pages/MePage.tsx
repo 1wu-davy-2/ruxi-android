@@ -1,52 +1,26 @@
 import {
   ChevronRight,
-  Cloud,
   FileDown,
   HardDrive,
   Info,
-  LogOut,
-  Mail,
   Palette,
-  Phone,
   Plus,
   Settings2,
   ShieldCheck,
   Sparkles,
 } from 'lucide-react'
-import { AppBar, Page, SwitchRow } from '../components/ui'
+import { AppBar, Avatar, Page, SwitchRow } from '../components/ui'
 import { useApp } from '../store/AppStore'
 import { navigate } from '../lib/router'
-import { formatTokens } from '../lib/format'
+import { formatContext } from '../lib/llm'
 import type { ThemeMode } from '../lib/types'
 
-const PLAN_LABEL: Record<string, string> = {
-  FREE: 'FREE',
-  PRO: 'PRO',
-  VIP: 'VIP',
-  ADMIN: 'ADMIN',
-}
-
 export function MePage() {
-  const { settings, patchSettings, session, quota, presets, chats, signOut, showToast } = useApp()
+  const { settings, patchSettings, session, presets, chats } = useApp()
 
   const name =
-    session.mode === 'cloud'
-      ? session.user.username
-      : session.mode === 'demo'
-        ? '访客'
-        : '未登录'
-  const email = session.mode === 'cloud' ? session.user.email : '本地体验，不连接云端'
-  const phone = session.mode === 'cloud' ? session.user.phone : '—'
-  const total = quota?.total ?? 30
-  const remaining = quota?.remaining ?? 30
-  const used = quota?.used ?? 0
-  const ringPercent = total > 0 ? Math.max(0, Math.min(100, (remaining / total) * 100)) : 0
-
-  async function handleSignOut() {
-    await signOut()
-    showToast('已退出登录')
-    navigate({ name: 'auth', mode: 'login' }, { replace: true })
-  }
+    settings.userName.trim() ||
+    (session.mode === 'demo' ? '访客' : session.mode === 'cloud' ? '我' : '未登录')
 
   return (
     <div className="screen">
@@ -66,71 +40,53 @@ export function MePage() {
 
       <Page>
         <section className="card card--hero">
-          <div className="quota-hero">
+          <div className="row" style={{ gap: 16, alignItems: 'center' }}>
+            <Avatar name={name} size="lg" />
             <div className="grow">
-              <div className="row" style={{ gap: 8, flexWrap: 'wrap' }}>
-                <span className="badge badge--rose">
-                  {session.mode === 'cloud'
-                    ? PLAN_LABEL[quota?.plan ?? 'FREE'] ?? 'FREE'
-                    : session.mode === 'demo'
-                      ? '本地体验'
-                      : '未登录'}
-                </span>
-                {session.mode === 'cloud' ? (
-                  <span className="badge">
-                    <Cloud size={13} />
-                    已同步
-                  </span>
-                ) : (
-                  <span className="badge">
-                    <HardDrive size={13} />
-                    仅本机
-                  </span>
-                )}
-              </div>
               <h1
                 className="display"
-                style={{ fontSize: 30, marginTop: 12, letterSpacing: '0.04em' }}
+                style={{ fontSize: 28, marginTop: 0, letterSpacing: '0.03em' }}
               >
                 {name}
               </h1>
-              <p className="small" style={{ marginTop: 6 }}>
-                {email}
+              <p className="small" style={{ marginTop: 4 }}>
+                设定与对话都存在本机
               </p>
             </div>
-
-            <div
-              className="ring"
-              style={{
-                background: `conic-gradient(var(--rose) ${ringPercent}%, var(--surface-3) 0)`,
-              }}
-              role="img"
-              aria-label={`本月剩余 ${remaining} 次，共 ${total} 次`}
-            >
-              <div className="ring__inner">
-                <span className="ring__value">{formatTokens(remaining)}</span>
-                <span className="ring__label">次剩余</span>
-              </div>
-            </div>
+            <span className="badge">
+              <HardDrive size={13} />
+              本地
+            </span>
           </div>
 
           <div className="divider" />
 
-          <div className="between">
-            <div>
-              <div className="meta">本月已用</div>
-              <div className="h3" style={{ marginTop: 2 }}>
-                {formatTokens(used)} / {formatTokens(total)} 次
-              </div>
-            </div>
+          <div className="row" style={{ gap: 28 }}>
             <button
               type="button"
-              className="text-btn"
-              onClick={() => navigate({ name: 'settings' })}
+              onClick={() => navigate({ name: 'presets' }, { replace: true })}
+              style={{ textAlign: 'left' }}
             >
-              额度与模型
-              <ChevronRight size={16} />
+              <span className="ring__value" style={{ fontSize: 22 }}>{presets.length}</span>
+              <span className="meta" style={{ display: 'block' }}>张预设</span>
             </button>
+            <button
+              type="button"
+              onClick={() => navigate({ name: 'chats' }, { replace: true })}
+              style={{ textAlign: 'left' }}
+            >
+              <span className="ring__value" style={{ fontSize: 22 }}>{chats.length}</span>
+              <span className="meta" style={{ display: 'block' }}>段对话</span>
+            </button>
+            <div style={{ marginLeft: 'auto', textAlign: 'right' }}>
+              <span className="meta">模型</span>
+              <span className="small" style={{ display: 'block', color: 'var(--text)' }}>
+                {settings.llmModel || '未配置'}
+              </span>
+              <span className="meta">
+                上下文 {formatContext(settings.contextLimit)}
+              </span>
+            </div>
           </div>
         </section>
 
@@ -139,40 +95,24 @@ export function MePage() {
         </div>
 
         <div className="quick-grid">
-          <button
-            type="button"
-            className="quick"
-            onClick={() => navigate({ name: 'import' })}
-          >
+          <button type="button" className="quick" onClick={() => navigate({ name: 'import' })}>
             <span className="quick__icon"><FileDown size={19} /></span>
             <span className="quick__label">导入预设</span>
             <span className="quick__sub">从其他平台搬一张卡</span>
           </button>
-          <button
-            type="button"
-            className="quick"
-            onClick={() => navigate({ name: 'preset-new' })}
-          >
+          <button type="button" className="quick" onClick={() => navigate({ name: 'preset-new' })}>
             <span className="quick__icon"><Plus size={19} /></span>
             <span className="quick__label">新建角色</span>
             <span className="quick__sub">从一句话开始写</span>
           </button>
-          <button
-            type="button"
-            className="quick"
-            onClick={() => navigate({ name: 'settings' })}
-          >
+          <button type="button" className="quick" onClick={() => navigate({ name: 'settings' })}>
             <span className="quick__icon"><Sparkles size={19} /></span>
             <span className="quick__label">模型接入</span>
             <span className="quick__sub">
               {settings.llmModel ? settings.llmModel : '还没配置中转站'}
             </span>
           </button>
-          <button
-            type="button"
-            className="quick"
-            onClick={() => navigate({ name: 'settings' })}
-          >
+          <button type="button" className="quick" onClick={() => navigate({ name: 'settings' })}>
             <span className="quick__icon"><Palette size={19} /></span>
             <span className="quick__label">外观与可读性</span>
             <span className="quick__sub">
@@ -182,46 +122,6 @@ export function MePage() {
             </span>
           </button>
         </div>
-
-        <div className="section-title">
-          <h2>账号与安全</h2>
-        </div>
-        <div className="card card--flush">
-          <div style={{ padding: '0 16px' }}>
-            <div className="pref-row">
-              <div className="row" style={{ gap: 10 }}>
-                <Mail size={18} color="var(--text-2)" />
-                <span className="pref-row__label">邮箱</span>
-              </div>
-              <span className="meta truncate" style={{ maxWidth: 200 }}>{email}</span>
-            </div>
-            <div className="pref-row">
-              <div className="row" style={{ gap: 10 }}>
-                <Phone size={18} color="var(--text-2)" />
-                <span className="pref-row__label">手机号</span>
-              </div>
-              <span className="meta mono">{phone}</span>
-            </div>
-            <div className="pref-row">
-              <div className="row" style={{ gap: 10 }}>
-                <ShieldCheck size={18} color="var(--text-2)" />
-                <span className="pref-row__label">安全词</span>
-              </div>
-              <span className="meta">每张卡单独设置，默认「红灯」</span>
-            </div>
-          </div>
-        </div>
-
-        {session.mode !== 'cloud' ? (
-          <button
-            type="button"
-            className="btn btn--primary btn--block"
-            style={{ marginTop: 12 }}
-            onClick={() => navigate({ name: 'auth', mode: 'login' }, { replace: true })}
-          >
-            连接云端账号
-          </button>
-        ) : null}
 
         <div className="section-title">
           <h2>外观与可读性</h2>
@@ -276,6 +176,45 @@ export function MePage() {
         </div>
 
         <div className="section-title">
+          <h2>对话与数据</h2>
+        </div>
+        <div className="card card--flush">
+          <div style={{ padding: '0 16px' }}>
+            <button
+              type="button"
+              className="pref-row"
+              style={{ width: '100%', textAlign: 'left' }}
+              onClick={() => navigate({ name: 'presets' }, { replace: true })}
+            >
+              <span className="row" style={{ gap: 10 }}>
+                <Sparkles size={18} color="var(--text-2)" />
+                <span className="pref-row__label">预设管理</span>
+              </span>
+              <span className="row" style={{ gap: 4 }}>
+                <span className="meta mono">{presets.length}</span>
+                <ChevronRight size={16} className="chevron" />
+              </span>
+            </button>
+
+            <button
+              type="button"
+              className="pref-row"
+              style={{ width: '100%', textAlign: 'left' }}
+              onClick={() => navigate({ name: 'settings' })}
+            >
+              <span className="row" style={{ gap: 10 }}>
+                <ShieldCheck size={18} color="var(--text-2)" />
+                <span>
+                  <span className="pref-row__label">安全词与边界</span>
+                  <span className="pref-row__sub">每张卡单独设置，默认「红灯」</span>
+                </span>
+              </span>
+              <ChevronRight size={16} className="chevron" />
+            </button>
+          </div>
+        </div>
+
+        <div className="section-title">
           <h2>关于</h2>
         </div>
         <div className="card">
@@ -286,26 +225,7 @@ export function MePage() {
             </div>
             <span className="meta mono">0.7.0 · React</span>
           </div>
-          <div className="divider" />
-          <div className="between">
-            <span className="meta">预设</span>
-            <span className="meta mono">{presets.length} 张</span>
-          </div>
-          <div className="between" style={{ marginTop: 8 }}>
-            <span className="meta">对话</span>
-            <span className="meta mono">{chats.length} 段</span>
-          </div>
         </div>
-
-        <button
-          type="button"
-          className="btn btn--danger btn--block"
-          style={{ marginTop: 16 }}
-          onClick={handleSignOut}
-        >
-          <LogOut size={18} />
-          退出登录
-        </button>
 
         <p className="meta" style={{ textAlign: 'center', marginTop: 16, lineHeight: 1.8 }}>
           入戏仅面向年满 18 周岁的用户

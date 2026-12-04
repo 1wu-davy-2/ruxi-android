@@ -283,7 +283,7 @@ export function ChatPage({ id }: { id: string }) {
     <div className="screen">
       <AppBar
         title={preset.name}
-        subtitle={session.mode === 'demo' ? '本地体验' : '云端对话'}
+        subtitle={preset.tagline || '对话'}
         onBack={() => goBack({ name: 'chats' })}
         actions={
           <button
