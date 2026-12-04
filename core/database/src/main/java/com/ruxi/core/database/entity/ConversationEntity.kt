@@ -25,5 +25,9 @@ data class ConversationEntity(
     val createdAt: Long,
     val updatedAt: Long,
     val deletedAt: Long? = null,
-    val dirty: Boolean = true
+    val dirty: Boolean = true,
+    val contextUsed: Int = 0,
+    val contextLimit: Int = 1_000_000,
+    val compactBoundaryAt: Long? = null,
+    val summary: String = ""
 )

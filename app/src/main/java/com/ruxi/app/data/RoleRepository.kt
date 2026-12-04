@@ -38,6 +38,10 @@ class RoleRepository(private val dao: RoleCardDao) {
                 boundaries = boundaries.trim(),
                 safeword = safeword.trim(),
                 mesExample = mesExample.trim(),
+                sourcePlatform = existing?.sourcePlatform ?: "",
+                importBatchId = existing?.importBatchId,
+                contextLimit = existing?.contextLimit ?: 1_000_000,
+                rawPayload = existing?.rawPayload ?: "",
                 createdAt = existing?.createdAt ?: now,
                 updatedAt = now
             )

@@ -29,6 +29,11 @@ class ChatRepository(private val database: RuxiDatabase) {
 
     fun messages(conversationId: String): Flow<List<MessageEntity>> = dao.observeMessages(conversationId)
 
+    suspend fun conversation(conversationId: String) = dao.conversationById(conversationId)
+
+    suspend fun updateContextUsage(conversationId: String, used: Int, limit: Int) =
+        dao.updateContextUsage(conversationId, used, limit)
+
     suspend fun recent(conversationId: String, limit: Int): List<MessageEntity> =
         dao.recentMessages(conversationId, limit).reversed()
 

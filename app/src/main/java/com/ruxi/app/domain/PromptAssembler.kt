@@ -52,10 +52,23 @@ object PromptAssembler {
         userName: String,
         history: List<MessageEntity>,
         userInput: String,
-        quote: String?
+        quote: String?,
+        chunks: List<String> = emptyList(),
+        summary: String = ""
     ): List<ChatMessage> {
         val messages = mutableListOf<ChatMessage>()
         messages += ChatMessage.system(systemPrompt(role, userName))
+
+        if (summary.isNotBlank()) {
+            messages += ChatMessage.system("【此前对话纪要 · 压缩后】\n$summary")
+        }
+        if (chunks.isNotEmpty()) {
+            val body = chunks.mapIndexed { index, text -> "[${index + 1}] $text" }
+                .joinToString("\n\n")
+            messages += ChatMessage.system(
+                "【按需检索的资料片段】只在相关时取用，不要全文复述：\n$body"
+            )
+        }
 
         var budget = MAX_HISTORY_CHARS
         val kept = ArrayDeque<MessageEntity>()

@@ -26,5 +26,6 @@ data class MessageEntity(
     val createdAt: Long,
     val updatedAt: Long = createdAt,
     val deletedAt: Long? = null,
-    val dirty: Boolean = true
+    val dirty: Boolean = true,
+    val compacted: Boolean = false
 )

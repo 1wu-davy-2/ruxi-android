@@ -168,12 +168,13 @@ class CloudAuthRepository(
     /** 每次 AI 聊天前扣次数；同一 idempotencyKey 重试不会重复扣。 */
     suspend fun consumeChat(
         idempotencyKey: String,
-        conversationId: String?
+        conversationId: String?,
+        kind: String = "CHAT"
     ): Result<UsageResponse> = runCatching {
         val result = post(
             path = "/api/usage/consume",
             payload = json.encodeToString(
-                UsageConsumeRequest(idempotencyKey, conversationId)
+                UsageConsumeRequest(idempotencyKey, conversationId, kind)
             ),
             withAuth = true
         )

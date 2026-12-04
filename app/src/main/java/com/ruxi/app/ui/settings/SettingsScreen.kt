@@ -22,18 +22,23 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.ruxi.app.agent.AgentConfig
+import com.ruxi.app.agent.AgentSettingsStore
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -52,6 +57,7 @@ import com.ruxi.app.data.LocalProfile
 import com.ruxi.app.ui.viewModelFactory
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlin.math.roundToInt
 
 @Composable
 fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
@@ -249,6 +255,9 @@ fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
             }
 
             Spacer(Modifier.height(14.dp))
+            AgentContextCard(container.agentSettingsStore)
+
+            Spacer(Modifier.height(14.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(22.dp),
@@ -329,6 +338,89 @@ fun SettingsScreen(profile: LocalProfile, onBack: (() -> Unit)? = null) {
                 TextButton(onClick = { showResetDialog = false }) { Text("取消") }
             }
         )
+    }
+}
+
+@Composable
+private fun AgentContextCard(store: AgentSettingsStore) {
+    val config by store.config.collectAsState(initial = AgentConfig())
+    var limitText by remember(config.contextLimit) { mutableStateOf(config.contextLimit.toString()) }
+    var ratio by remember(config.compactRatio) { mutableStateOf(config.compactRatio) }
+    var auto by remember(config.autoCompact) { mutableStateOf(config.autoCompact) }
+    var saved by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f))
+    ) {
+        Column(Modifier.padding(20.dp)) {
+            Text("上下文与压缩", style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "所有预制默认 1M 上下文窗口；达到阈值时压缩较早对话，旧消息仍留在本机。",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+                value = limitText,
+                onValueChange = { limitText = it; saved = false },
+                label = { Text("上下文窗口（token）") },
+                placeholder = { Text("1000000") },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp)
+            )
+            Spacer(Modifier.height(12.dp))
+            Text(
+                text = "压缩阈值 ${(ratio * 100).roundToInt()}%（默认 50%）",
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            Slider(
+                value = ratio,
+                onValueChange = { ratio = it; saved = false },
+                valueRange = 0.2f..0.95f
+            )
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Checkbox(checked = auto, onCheckedChange = { auto = it; saved = false })
+                Text(
+                    text = "达到阈值自动压缩（关闭则弹窗询问）",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Button(
+                    onClick = {
+                        scope.launch {
+                            val parsed = limitText.filter { it.isDigit() }.toIntOrNull()
+                            store.save(
+                                AgentConfig(
+                                    contextLimit = parsed ?: config.contextLimit,
+                                    compactRatio = ratio,
+                                    autoCompact = auto
+                                )
+                            )
+                            saved = true
+                        }
+                    },
+                    shape = RoundedCornerShape(14.dp)
+                ) { Text("保存") }
+                if (saved) {
+                    Spacer(Modifier.width(12.dp))
+                    Text(
+                        text = "已保存",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+            }
+        }
     }
 }
 

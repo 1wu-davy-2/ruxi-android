@@ -49,7 +49,7 @@ class SetPasswordRequest(BaseModel):
 class UsageConsumeRequest(BaseModel):
     idempotencyKey: str = Field(min_length=6, max_length=80)
     conversationId: str | None = Field(default=None, max_length=36)
-    kind: Literal["CHAT"] = "CHAT"
+    kind: Literal["CHAT", "AGENT_EXTRACT", "COMPACT"] = "CHAT"
 
 
 class QuotaUpdateRequest(BaseModel):

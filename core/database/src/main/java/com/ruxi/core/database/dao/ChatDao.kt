@@ -52,8 +52,40 @@ interface ChatDao {
     @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY createdAt ASC")
     fun observeMessages(conversationId: String): Flow<List<MessageEntity>>
 
-    @Query("SELECT * FROM messages WHERE conversationId = :conversationId ORDER BY createdAt DESC LIMIT :limit")
+    @Query(
+        "SELECT * FROM messages WHERE conversationId = :conversationId " +
+            "AND compacted = 0 AND deletedAt IS NULL ORDER BY createdAt DESC LIMIT :limit"
+    )
     suspend fun recentMessages(conversationId: String, limit: Int): List<MessageEntity>
+
+    @Query(
+        "SELECT * FROM messages WHERE conversationId = :conversationId " +
+            "AND compacted = 0 AND deletedAt IS NULL ORDER BY createdAt ASC"
+    )
+    suspend fun activeMessages(conversationId: String): List<MessageEntity>
+
+    @Query("UPDATE messages SET compacted = 1, dirty = 1 WHERE id IN (:ids)")
+    suspend fun markCompacted(ids: List<String>)
+
+    @Query("UPDATE messages SET compacted = 0, dirty = 1 WHERE conversationId = :conversationId")
+    suspend fun restoreCompacted(conversationId: String)
+
+    @Query(
+        "UPDATE conversations SET contextUsed = :used, contextLimit = :limit, " +
+            "dirty = 1 WHERE id = :conversationId"
+    )
+    suspend fun updateContextUsage(conversationId: String, used: Int, limit: Int)
+
+    @Query(
+        "UPDATE conversations SET contextUsed = :used, compactBoundaryAt = :boundary, " +
+            "summary = :summary, dirty = 1 WHERE id = :conversationId"
+    )
+    suspend fun saveCompaction(
+        conversationId: String,
+        used: Int,
+        boundary: Long,
+        summary: String
+    )
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertMessage(message: MessageEntity)

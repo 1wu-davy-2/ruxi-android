@@ -2,8 +2,12 @@ package com.ruxi.app
 
 import android.app.Application
 import android.content.Context
+import com.ruxi.app.agent.AgentRepository
+import com.ruxi.app.agent.AgentSettingsStore
+import com.ruxi.app.agent.ContextManager
 import com.ruxi.app.data.ChatRepository
 import com.ruxi.app.data.PresetRoles
+import com.ruxi.app.data.imports.ImportRepository
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
 import com.ruxi.app.data.cloud.CloudAuthRepository
@@ -72,6 +76,20 @@ class AppContainer(context: Context) {
     )
 
     val syncRepository = SyncRepository(chatRepository, cloudAuthRepository, json)
+
+    val agentSettingsStore = AgentSettingsStore(appContext)
+
+    val agentRepository = AgentRepository(
+        db = database,
+        gateway = gateway,
+        endpointRepository = endpointRepository,
+        secretStore = secretStore,
+        cloudAuth = cloudAuthRepository
+    )
+
+    val contextManager = ContextManager(database, agentRepository)
+
+    val importRepository = ImportRepository(database)
 
     init {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {

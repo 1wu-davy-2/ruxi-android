@@ -14,6 +14,10 @@ data class RoleCardEntity(
     val boundaries: String = "",
     val safeword: String = "",
     val mesExample: String = "",
+    val sourcePlatform: String = "",
+    val importBatchId: String? = null,
+    val contextLimit: Int = 1_000_000,
+    val rawPayload: String = "",
     val createdAt: Long,
     val updatedAt: Long
 )

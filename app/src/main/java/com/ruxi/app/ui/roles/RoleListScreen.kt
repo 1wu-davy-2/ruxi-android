@@ -1,5 +1,7 @@
 package com.ruxi.app.ui.roles
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,6 +38,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ruxi.app.RuxiApp
+import com.ruxi.app.data.imports.FieldStatus
+import com.ruxi.app.data.imports.ImportDraft
 import com.ruxi.app.ui.viewModelFactory
 import com.ruxi.core.database.entity.RoleCardEntity
 
@@ -48,6 +54,19 @@ fun RoleListScreen(
         factory = viewModelFactory { RoleListViewModel(app.container.roleRepository) }
     )
     val roles by vm.roles.collectAsState()
+    val importVm: ImportViewModel = viewModel(
+        factory = viewModelFactory {
+            ImportViewModel(
+                appContext = app.applicationContext,
+                importRepository = app.container.importRepository,
+                contextManager = app.container.contextManager,
+                settingsStore = app.container.agentSettingsStore
+            )
+        }
+    )
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri -> uri?.let(importVm::load) }
 
     Box(
         modifier = Modifier
@@ -81,9 +100,33 @@ fun RoleListScreen(
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
+                    TextButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) {
+                        Text("导入")
+                    }
                     TextButton(onClick = onCreate) {
                         Text("新建")
                     }
+                }
+                if (importVm.busy) {
+                    Text(
+                        text = "正在解析文件…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
+                }
+                importVm.error?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.error
+                    )
+                }
+                importVm.notice?.let {
+                    Text(
+                        text = it,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.secondary
+                    )
                 }
                 Spacer(Modifier.height(8.dp))
             }
@@ -119,6 +162,87 @@ fun RoleListScreen(
             }
         }
     }
+
+    importVm.draft?.let { draft ->
+        ImportReportDialog(
+            draft = draft,
+            busy = importVm.busy,
+            useAi = importVm.useAiExtract,
+            onUseAiChange = { importVm.useAiExtract = it },
+            onDismiss = importVm::dismiss,
+            onConfirm = importVm::confirm
+        )
+    }
+}
+
+@Composable
+private fun ImportReportDialog(
+    draft: ImportDraft,
+    busy: Boolean,
+    useAi: Boolean,
+    onUseAiChange: (Boolean) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit
+) {
+    val report = draft.report
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("导入预览") },
+        text = {
+            Column {
+                Text(
+                    text = "${report.fileName} · ${report.sourcePlatform}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "完整 ${report.completeCount} · 降级 ${report.degradedCount} · 暂缓 ${report.skippedCount}",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.secondary
+                )
+                Spacer(Modifier.height(8.dp))
+                report.fields.forEach { field ->
+                    val color = when (field.status) {
+                        FieldStatus.COMPLETE -> MaterialTheme.colorScheme.secondary
+                        FieldStatus.DEGRADED -> MaterialTheme.colorScheme.primary
+                        FieldStatus.SKIPPED -> MaterialTheme.colorScheme.error
+                    }
+                    Text(
+                        text = "${field.field}：${field.note}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = color,
+                        lineHeight = 17.sp
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "预估 ${report.charCount} 字符 · 切片 ${draft.chunks.size} 段 · 本地零 token 解析",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (report.needsAiExtract) {
+                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = useAi, onCheckedChange = onUseAiChange)
+                        Text(
+                            text = "让 AI 做一次字段抽取（消耗 1 次额度）",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = !busy) {
+                Text(if (busy) "处理中…" else "确认导入")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("取消") }
+        }
+    )
 }
 
 @Composable

@@ -44,6 +44,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import com.ruxi.app.RuxiApp
 import com.ruxi.app.ui.viewModelFactory
 import com.ruxi.core.database.entity.MessageEntity
+import kotlin.math.roundToInt
 
 @Composable
 fun ChatScreen(roleId: String, onBack: () -> Unit) {
@@ -61,7 +62,10 @@ fun ChatScreen(roleId: String, onBack: () -> Unit) {
                 gateway = container.gateway,
                 profileStore = container.profileStore,
                 syncRepository = container.syncRepository,
-                cloudAuthRepository = container.cloudAuthRepository
+                cloudAuthRepository = container.cloudAuthRepository,
+                agentRepository = container.agentRepository,
+                contextManager = container.contextManager,
+                agentSettingsStore = container.agentSettingsStore
             )
         }
     )
@@ -110,8 +114,18 @@ fun ChatScreen(roleId: String, onBack: () -> Unit) {
                     )
                 }
             }
+            TextButton(onClick = vm::compactNow, enabled = !vm.compacting) { Text("压缩") }
             TextButton(onClick = { showClearDialog = true }) { Text("清空") }
         }
+
+        ContextBar(
+            used = vm.contextUsed,
+            limit = vm.contextLimit,
+            estimateOnly = vm.estimateOnly,
+            lastInput = vm.lastInputTokens,
+            compactRatio = vm.compactRatio,
+            notice = vm.notice
+        )
 
         if (vm.messages.isEmpty() && vm.streamText.isBlank()) {
             Box(
@@ -224,6 +238,25 @@ fun ChatScreen(roleId: String, onBack: () -> Unit) {
         )
     }
 
+    if (vm.compactDialog) {
+        AlertDialog(
+            onDismissRequest = vm::dismissCompact,
+            title = { Text("是否压缩上下文？") },
+            text = {
+                Text(
+                    "上下文使用已达到设定阈值。压缩会把较早的对话压成一份纪要，" +
+                        "旧消息仍保留在本机，只在本轮起不再发送给模型。"
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = vm::compactNow) { Text("立即压缩") }
+            },
+            dismissButton = {
+                TextButton(onClick = vm::dismissCompact) { Text("暂不处理") }
+            }
+        )
+    }
+
     if (showClearDialog) {
         AlertDialog(
             onDismissRequest = { showClearDialog = false },
@@ -239,6 +272,80 @@ fun ChatScreen(roleId: String, onBack: () -> Unit) {
                 TextButton(onClick = { showClearDialog = false }) { Text("取消") }
             }
         )
+    }
+}
+
+@Composable
+private fun ContextBar(
+    used: Int,
+    limit: Int,
+    estimateOnly: Boolean,
+    lastInput: Int,
+    compactRatio: Float,
+    notice: String?
+) {
+    val pct = if (limit > 0) (used.toFloat() / limit).coerceIn(0f, 1f) else 0f
+    val percent = (pct * 100).roundToInt()
+    val warn = pct >= compactRatio
+    val barColor = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
+    val fmtTokens: (Int) -> String = { "%,d".format(it) }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "ctx ${if (estimateOnly) "~" else ""}$percent%",
+                style = MaterialTheme.typography.labelSmall,
+                color = if (warn) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.secondary
+            )
+            Spacer(Modifier.weight(1f))
+            Text(
+                text = "${fmtTokens(used)} / ${fmtTokens(limit)} tokens",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(4.dp)
+                .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(2.dp))
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(pct)
+                    .height(4.dp)
+                    .background(barColor, RoundedCornerShape(2.dp))
+            )
+        }
+        Spacer(Modifier.height(4.dp))
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = "本轮 ${fmtTokens(lastInput)} tokens · 压缩阈值 ${(compactRatio * 100).roundToInt()}%",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f)
+            )
+            Spacer(Modifier.weight(1f))
+            if (warn) {
+                Text(
+                    text = "接近阈值",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+        }
+        notice?.let {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.secondary
+            )
+        }
     }
 }
 

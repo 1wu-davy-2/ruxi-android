@@ -1,10 +1,15 @@
 package com.ruxi.app.ui.chat
 
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.ruxi.app.agent.AgentRepository
+import com.ruxi.app.agent.AgentSettingsStore
+import com.ruxi.app.agent.ContextManager
+import com.ruxi.app.agent.ContextMeter
 import com.ruxi.app.data.ChatRepository
 import com.ruxi.app.data.ProfileStore
 import com.ruxi.app.data.RoleRepository
@@ -23,6 +28,7 @@ import com.ruxi.core.network.model.StreamOptions
 import com.ruxi.core.network.security.SecretStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import java.util.UUID
@@ -36,7 +42,10 @@ class ChatViewModel(
     private val gateway: LlmGateway,
     private val profileStore: ProfileStore,
     private val syncRepository: SyncRepository,
-    private val cloudAuthRepository: CloudAuthRepository
+    private val cloudAuthRepository: CloudAuthRepository,
+    private val agentRepository: AgentRepository,
+    private val contextManager: ContextManager,
+    private val agentSettingsStore: AgentSettingsStore
 ) : ViewModel() {
 
     var role by mutableStateOf<RoleCardEntity?>(null)
@@ -54,6 +63,25 @@ class ChatViewModel(
         private set
     var quoteEnabled by mutableStateOf(true)
 
+    var contextUsed by mutableIntStateOf(0)
+        private set
+    var contextLimit by mutableIntStateOf(1_000_000)
+        private set
+    var lastInputTokens by mutableIntStateOf(0)
+        private set
+    var estimateOnly by mutableStateOf(true)
+        private set
+    var compactRatio by mutableStateOf(0.50f)
+        private set
+    var autoCompact by mutableStateOf(true)
+        private set
+    var compactDialog by mutableStateOf(false)
+        private set
+    var compacting by mutableStateOf(false)
+        private set
+    var notice by mutableStateOf<String?>(null)
+        private set
+
     private var conversationId: String? = null
     private var job: Job? = null
 
@@ -64,7 +92,16 @@ class ChatViewModel(
         viewModelScope.launch {
             val conversation = chatRepository.ensureConversation(roleId, "")
             conversationId = conversation.id
+            contextUsed = conversation.contextUsed
+            contextLimit = conversation.contextLimit
             chatRepository.messages(conversation.id).collect { messages = it }
+        }
+        viewModelScope.launch {
+            agentSettingsStore.config.collect { config ->
+                contextLimit = config.contextLimit
+                compactRatio = config.compactRatio
+                autoCompact = config.autoCompact
+            }
         }
     }
 
@@ -83,6 +120,7 @@ class ChatViewModel(
         job = viewModelScope.launch {
             streaming = true
             error = null
+            notice = null
             streamText = ""
             try {
                 val profile = endpointRepository.activeProfile().first()
@@ -96,14 +134,14 @@ class ChatViewModel(
                     return@launch
                 }
 
-                // 每次 AI 请求先向云端扣 1 次额度；额度不足直接拦截，不调用大模型。
-                // idempotencyKey 保证网络重试时不会重复扣。
                 val usage = cloudAuthRepository.consumeChat(
                     idempotencyKey = "chat-${UUID.randomUUID()}",
                     conversationId = convId
                 ).getOrElse { throw it }
                 if (!usage.ok) throw IllegalStateException("额度扣除失败，请稍后重试")
 
+                val chunks = agentRepository.retrieve(currentRole.id, text).map { it.content }
+                val summary = contextManager.promptPrefix(convId)
                 val localProfile = profileStore.profile.first()
                 val userName = localProfile?.nickname?.takeIf { it.isNotBlank() } ?: "对方"
                 val quote = if (quoteEnabled) {
@@ -113,12 +151,11 @@ class ChatViewModel(
                 }
                 val history = chatRepository.recent(convId, 20)
 
-                chatRepository.append(convId, "user", text)
-                input = ""
-
                 val request = ChatRequest(
                     model = profile.model,
-                    messages = PromptAssembler.build(currentRole, userName, history, text, quote),
+                    messages = PromptAssembler.build(
+                        currentRole, userName, history, text, quote, chunks, summary
+                    ),
                     stream = true,
                     temperature = 1.0,
                     maxTokens = 400,
@@ -126,11 +163,33 @@ class ChatViewModel(
                     streamOptions = StreamOptions(includeUsage = true)
                 )
 
+                contextUsed = ContextMeter.of(request.messages)
+                estimateOnly = true
+                chatRepository.updateContextUsage(convId, contextUsed, contextLimit)
+
+                chatRepository.append(convId, "user", text)
+                input = ""
+
                 val buffer = StringBuilder()
                 gateway.stream(profile, request, key).collect { event ->
-                    if (event is ChatStreamEvent.Delta) {
-                        buffer.append(event.text)
-                        streamText = buffer.toString()
+                    when (event) {
+                        is ChatStreamEvent.Delta -> {
+                            buffer.append(event.text)
+                            streamText = buffer.toString()
+                        }
+                        is ChatStreamEvent.Usage -> {
+                            lastInputTokens = event.promptTokens
+                            if (event.promptTokens > 0) {
+                                contextUsed = event.promptTokens
+                                estimateOnly = false
+                                chatRepository.updateContextUsage(convId, contextUsed, contextLimit)
+                                agentRepository.record(
+                                    "CHAT", profile.model, event.promptTokens,
+                                    event.completionTokens, contextUsed, contextLimit, ""
+                                )
+                            }
+                        }
+                        else -> Unit
                     }
                 }
 
@@ -139,6 +198,7 @@ class ChatViewModel(
                 }
                 streamText = ""
                 syncRepository.syncNow()
+                checkCompaction(convId)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: LlmException) {
@@ -157,6 +217,38 @@ class ChatViewModel(
                 streaming = false
             }
         }
+    }
+
+    private fun checkCompaction(convId: String) {
+        val ratio = ContextMeter.ratio(contextUsed, contextLimit)
+        if (ratio < compactRatio) return
+        if (autoCompact) compactNow() else compactDialog = true
+    }
+
+    fun dismissCompact() {
+        compactDialog = false
+    }
+
+    fun compactNow() {
+        val convId = conversationId ?: return
+        if (compacting) return
+        compactDialog = false
+        viewModelScope.launch {
+            compacting = true
+            contextManager.compact(convId, contextUsed, contextLimit)
+                .onSuccess {
+                    val updated = chatRepository.conversation(convId)
+                    contextUsed = updated?.contextUsed ?: 0
+                    estimateOnly = true
+                    notice = "上下文已压缩，旧消息仍保留在本机"
+                }
+                .onFailure { error = it.message ?: "压缩失败，原上下文未改动" }
+            compacting = false
+        }
+    }
+
+    fun clearNotice() {
+        notice = null
     }
 
     fun stop() {
