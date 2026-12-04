@@ -1,0 +1,99 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>入戏 · App 图标预览</title>
+<style>
+  body{margin:0;background:#08070b;color:#f1ebf2;
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;}
+  header{padding:32px 28px 10px;border-bottom:1px solid #1b1722}
+  h1{margin:0;font-size:22px;font-weight:400;letter-spacing:3px}
+  header p{margin:8px 0 0;color:#b6acbe;font-size:13px}
+  .wrap{display:flex;flex-wrap:wrap;gap:36px;padding:36px 28px 60px;align-items:flex-end}
+  .item{display:flex;flex-direction:column;align-items:center;gap:12px}
+  .item span{font-size:12px;color:#b6acbe}
+  .icon{width:168px;height:168px;overflow:hidden;box-shadow:0 18px 44px rgba(0,0,0,.55)}
+  .squircle{border-radius:38px}
+  .circle{border-radius:50%}
+  .small{width:64px;height:64px;border-radius:15px}
+  .tiny{width:40px;height:40px;border-radius:10px}
+  .light{background:#f5f0f3;padding:26px;border-radius:20px}
+</style>
+</head>
+<body>
+<header>
+  <h1>入戏 · App 图标</h1>
+  <p>自适应图标（adaptive icon）：深色底 + 玫瑰色面具轮廓，minSdk 26 无需多套 PNG。以下为不同裁切下的效果。</p>
+</header>
+<div class="wrap">
+
+  <div class="item">
+    <div class="icon squircle">
+      <svg viewBox="0 0 108 108" width="168" height="168" xmlns="http://www.w3.org/2000/svg">
+        <rect width="108" height="108" fill="#0B0A0F"/>
+        <circle cx="54" cy="54" r="40" fill="#17111E"/>
+        <circle cx="54" cy="54" r="28" fill="#1E1526"/>
+        <path d="M54,31 C64.8,31 74.5,40 74.5,54 C74.5,68.4 65.2,77 54,77 C42.8,77 33.5,68.4 33.5,54 C33.5,40 43.2,31 54,31 Z"
+              fill="none" stroke="#E7A3AC" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M45.6,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M62.4,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M47.5,63.5 Q54,68.5 60.5,63.5" fill="none" stroke="#E7A3AC" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M40.5,41.5 C43.5,36.8 48.3,34 54,33.6" fill="none" stroke="#E6C283" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span>桌面图标（圆角矩形）</span>
+  </div>
+
+  <div class="item">
+    <div class="icon circle">
+      <svg viewBox="0 0 108 108" width="168" height="168" xmlns="http://www.w3.org/2000/svg">
+        <rect width="108" height="108" fill="#0B0A0F"/>
+        <circle cx="54" cy="54" r="40" fill="#17111E"/>
+        <circle cx="54" cy="54" r="28" fill="#1E1526"/>
+        <path d="M54,31 C64.8,31 74.5,40 74.5,54 C74.5,68.4 65.2,77 54,77 C42.8,77 33.5,68.4 33.5,54 C33.5,40 43.2,31 54,31 Z"
+              fill="none" stroke="#E7A3AC" stroke-width="3.2" stroke-linejoin="round"/>
+        <path d="M45.6,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M62.4,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M47.5,63.5 Q54,68.5 60.5,63.5" fill="none" stroke="#E7A3AC" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M40.5,41.5 C43.5,36.8 48.3,34 54,33.6" fill="none" stroke="#E6C283" stroke-width="2" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span>圆形裁切（roundIcon）</span>
+  </div>
+
+  <div class="item">
+    <div class="icon small">
+      <svg viewBox="0 0 108 108" width="64" height="64" xmlns="http://www.w3.org/2000/svg">
+        <rect width="108" height="108" fill="#0B0A0F"/>
+        <circle cx="54" cy="54" r="40" fill="#17111E"/>
+        <circle cx="54" cy="54" r="28" fill="#1E1526"/>
+        <path d="M54,31 C64.8,31 74.5,40 74.5,54 C74.5,68.4 65.2,77 54,77 C42.8,77 33.5,68.4 33.5,54 C33.5,40 43.2,31 54,31 Z"
+              fill="none" stroke="#E7A3AC" stroke-width="3.6" stroke-linejoin="round"/>
+        <path d="M45.6,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M62.4,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        <path d="M47.5,63.5 Q54,68.5 60.5,63.5" fill="none" stroke="#E7A3AC" stroke-width="3" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <span>列表 64dp</span>
+  </div>
+
+  <div class="item">
+    <div class="light">
+      <div class="icon tiny">
+        <svg viewBox="0 0 108 108" width="40" height="40" xmlns="http://www.w3.org/2000/svg">
+          <rect width="108" height="108" fill="#0B0A0F"/>
+          <circle cx="54" cy="54" r="42" fill="#17111E"/>
+          <path d="M54,31 C64.8,31 74.5,40 74.5,54 C74.5,68.4 65.2,77 54,77 C42.8,77 33.5,68.4 33.5,54 C33.5,40 43.2,31 54,31 Z"
+                fill="none" stroke="#E7A3AC" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M45.6,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+          <path d="M62.4,48.3 a2.9,2.9 0 1,0 0,5.8 a2.9,2.9 0 1,0 0,-5.8 Z" fill="#E7A3AC"/>
+        </svg>
+      </div>
+    </div>
+    <span>浅色背景对比</span>
+  </div>
+
+</div>
+</body>
+</html>
