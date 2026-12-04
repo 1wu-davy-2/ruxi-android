@@ -51,6 +51,30 @@ echo "[ruxi] 开始构建镜像（首次约 2-5 分钟）…"
 $COMPOSE up -d --build
 
 echo
+echo "[ruxi] 应用数据库迁移（幂等，已执行的版本自动跳过）…"
+CID="$($COMPOSE ps -q web)"
+if [ -z "$CID" ]; then
+  echo "[ruxi] 未找到 web 容器，无法执行迁移" >&2
+  exit 1
+fi
+docker exec "$CID" mkdir -p /app/db/migration
+docker cp server/db/migrate.py "$CID:/app/db/migrate.py"
+docker cp server/db/migration/. "$CID:/app/db/migration/"
+attempt=1
+while [ "$attempt" -le 5 ]; do
+  if docker exec -w /app "$CID" python db/migrate.py; then
+    break
+  fi
+  if [ "$attempt" -eq 5 ]; then
+    echo "[ruxi] 数据库迁移失败：检查 .env 的 RUXI_DB_* 是否可达、账号是否有 ALTER 权限" >&2
+    exit 1
+  fi
+  echo "[ruxi] 迁移失败，3 秒后重试（$attempt/5）…"
+  attempt=$((attempt + 1))
+  sleep 3
+done
+
+echo
 $COMPOSE ps
 echo
 echo "[ruxi] 清理悬空镜像与过期构建缓存…"
@@ -80,6 +104,8 @@ README = """入戏 · 云端 Web 部署包
   bash start.sh
 
   首次构建约 2-5 分钟。
+  start.sh 会在容器启动后自动执行数据库迁移（幂等，V1-V5 已执行的会跳过），
+  迁移失败会直接退出并提示，不会再出现「容器是新的、库是旧的」导致的 500。
 
 三、检查
   docker compose ps

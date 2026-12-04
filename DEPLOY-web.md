@@ -4,7 +4,18 @@
 
 项目下的 `deploy/ruxi/` 是**可直接上传的完整目录**（源码 + Dockerfile + compose + 已填好的 `.env`），并附带 `deploy/ruxi-web-deploy.zip` 单文件包。该目录含真实密钥，已被 `.gitignore` 排除，不会进入仓库。
 
-上传后只需：`cd ruxi && bash start.sh`。详见包内 `README.txt`。
+上传后只需：`cd ruxi && bash start.sh`。新版 `start.sh` 会在容器启动后自动执行数据库迁移（幂等），迁移失败会直接退出，不再出现「容器是新的、库是旧的」导致的 500。详见包内 `README.txt`。
+
+已经用旧版 `start.sh` 启动过的服务器，手动补一次迁移即可（容器内已装 pymysql，无需在宿主机装依赖）：
+
+```bash
+cd ruxi
+CID="$(docker compose ps -q web)"
+docker exec "$CID" mkdir -p /app/db/migration
+docker cp server/db/migrate.py "$CID:/app/db/migrate.py"
+docker cp server/db/migration/. "$CID:/app/db/migration/"
+docker exec -w /app "$CID" python db/migrate.py
+```
 
 ### v0.4 / v0.5 必须先执行数据库迁移
 
